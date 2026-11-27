@@ -436,6 +436,9 @@ function bootstrapTierList() {
             renderCards(allCards);
             setLoadingText('正在初始化篩選器...');
             initSeriesFilter(filterOptions);
+            window.dispatchEvent(new CustomEvent('tierlist:ready', {
+                detail: { cards: allCards }
+            }));
             if (syncFilterSpacerHeight) syncFilterSpacerHeight();
 
             // 統一的篩選觸發函式：分類篩選與顏色篩選共用
@@ -477,6 +480,9 @@ function bootstrapTierList() {
     })
     .catch(function (err) {
         setLoadingText('資料載入失敗，請重新整理頁面。', true);
+        window.dispatchEvent(new CustomEvent('tierlist:error', {
+            detail: { error: err }
+        }));
         console.error('[ERROR] 完整錯誤訊息：', err.message);
         console.error('[ERROR] 完整堆疊：', err.stack);
         console.error('Google Sheet 讀取錯誤：', err);
@@ -567,7 +573,18 @@ async function loadCardsFromSheet() {
         const src = iconName ? imgurl + PostimgID + '/' + iconName + '.jpg' : '';
 
         if (!isNaN(score) && src) {
-            cards.push({ score, color, series, diff, src, href: href || null, firstReleaseDate, latestReleaseDate, latestReleaseDateWithPR });
+            cards.push({
+                id: iconName,
+                score,
+                color,
+                series,
+                diff,
+                src,
+                href: href || null,
+                firstReleaseDate,
+                latestReleaseDate,
+                latestReleaseDateWithPR
+            });
         }
     }
     return cards;
@@ -659,7 +676,12 @@ function renderCards(cards) {
 
     scores.forEach((score, scoreIndex) => {
         html += `<div class="tier-row rank-${score}">`;
-        html += `  <div class="tier-label">${score}分</div>`;
+        html += `  <div class="tier-label"><span>${score}分</span>`;
+        html += `    <div class="tier-row-actions" data-html2canvas-ignore="true">`;
+        html += `      <button type="button" class="tier-select-all" data-score="${score}">全選</button>`;
+        html += `      <button type="button" class="tier-clear-selection" data-score="${score}">取消</button>`;
+        html += `    </div>`;
+        html += `  </div>`;
         html += `  <div class="tier-content">`;
 
         const baseComparator = comparatorBySortMode[currentSortMode] || compareCardsForSort;
@@ -686,7 +708,7 @@ function renderCards(cards) {
                 diffBadge = '<span class="diff-badge diff-new" aria-label="新加入">NEW</span>';
             }
 
-            html += `<div class="deck-card-wrapper">`;
+            html += `  <div class="deck-card-wrapper" data-deck-id="${escapeHtmlAttribute(card.id)}">`;
             html += `  <div class="deck-card ${colorClass} is-active">`;
             html += `    ${inner}`;
             html += `    ${diffBadge}`;
@@ -702,6 +724,17 @@ function renderCards(cards) {
 
     container.innerHTML = html;
     initLazyLoadImages(container);
+    window.dispatchEvent(new CustomEvent('tierlist:rendered', {
+        detail: { container: container }
+    }));
+}
+
+function escapeHtmlAttribute(value) {
+    return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
 }
 
 // --- 篩選邏輯（支援系列篩選 + 顏色篩選） ---

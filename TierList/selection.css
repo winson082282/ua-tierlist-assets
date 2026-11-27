@@ -1,0 +1,343 @@
+.selection-panel {
+    margin: 18px 0;
+    padding: 18px;
+    color: var(--text-main);
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    box-shadow: var(--panel-shadow);
+}
+
+.selection-mode-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin: 18px 0 0;
+    padding: 10px 14px;
+    color: var(--text-main);
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+}
+
+.selection-mode-title {
+    font-weight: 700;
+}
+
+.selection-mode-bar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+}
+
+.selection-heading,
+.selection-actions,
+.selection-total,
+.randomizer-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.selection-heading {
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.selection-heading h2,
+.selection-card h3,
+.source-settings h3,
+.draw-result h3 {
+    margin: 0 0 6px;
+    color: var(--accent-1);
+}
+
+#selection-status,
+.selection-message,
+.source-settings p {
+    margin: 4px 0;
+    color: var(--text-sub);
+    font-size: 0.9rem;
+}
+
+.selection-actions {
+    flex-wrap: wrap;
+}
+
+.selection-actions button,
+.randomizer-controls button,
+#use-draw-result-btn,
+.remove-selected-deck {
+    padding: 7px 12px;
+    color: #fff;
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--accent-2), var(--accent-3));
+    border: 1px solid var(--panel-border-strong);
+    border-radius: 999px;
+}
+
+.selection-actions button:hover,
+.randomizer-controls button:hover,
+#use-draw-result-btn:hover,
+.remove-selected-deck:hover {
+    filter: brightness(0.96);
+}
+
+.selection-actions button:disabled,
+.randomizer-controls button:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
+.selection-card {
+    min-width: 0;
+    padding: 14px;
+    background: rgba(250, 246, 240, 0.72);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+}
+
+.selection-card > h3 {
+    margin: 0 0 12px;
+    color: var(--text-main);
+}
+
+.draw-result-decks {
+    display: grid;
+    gap: 8px;
+}
+
+.draw-result-item img {
+    display: block;
+    width: 52px;
+    height: 52px;
+    object-fit: cover;
+    border-radius: 6px;
+}
+
+.source-url-heading > label,
+.source-input > label,
+.randomizer-controls > label {
+    font-weight: 700;
+}
+
+.source-input input[type="text"],
+.randomizer-controls input[type="number"],
+.randomizer-controls select {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 8px;
+    color: var(--text-main);
+    font: inherit;
+    background: #fff;
+    border: 1px solid var(--panel-border-strong);
+    border-radius: 7px;
+}
+
+.source-input input[type="text"] {
+    width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.selection-message.is-error {
+    color: #b03d33;
+}
+
+.randomizer-controls {
+    flex-wrap: wrap;
+}
+
+.randomizer-controls input[type="number"] {
+    width: 88px;
+}
+
+.selection-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.9rem;
+}
+
+.source-settings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--panel-border);
+}
+
+.source-settings > h3,
+.source-settings > p {
+    flex: 0 0 100%;
+}
+
+.source-settings > h3 {
+    margin: 0;
+    color: var(--text-main);
+}
+
+.source-settings > p {
+    margin: -8px 0 0;
+}
+
+.source-input {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    flex: 1 1 260px;
+    min-width: 0;
+    gap: 7px 10px;
+    margin-top: 0;
+    padding: 10px;
+    background: #fff;
+    border: 1px solid var(--panel-border);
+    border-radius: 9px;
+}
+
+.source-url-heading,
+.source-input > input[type="text"] {
+    grid-column: 1 / -1;
+}
+
+.source-url-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.source-count {
+    color: var(--text-sub);
+    font-size: 0.82rem;
+    white-space: nowrap;
+}
+
+.source-count.is-error {
+    color: #b03d33;
+}
+
+.source-file-label {
+    align-self: center;
+    color: var(--accent-1);
+    font-size: 0.88rem;
+}
+
+.source-input input[type="file"] {
+    max-width: 100%;
+}
+
+.source-input .selection-check {
+    grid-column: 1 / -1;
+}
+
+.source-input input:disabled {
+    opacity: 0.55;
+}
+
+.draw-result {
+    margin-top: 16px;
+    padding: 12px;
+    background: #fff;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+}
+
+.draw-result-decks {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+}
+
+.draw-result-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 8px;
+    text-align: center;
+    background: rgba(250, 246, 240, 0.72);
+    border-radius: 8px;
+}
+
+.draw-result-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.deck-card.is-selected {
+    outline: 3px solid var(--accent-1);
+    outline-offset: -3px;
+}
+
+.selection-draw-mode .deck-card:not(.is-selected) {
+    opacity: 0.42;
+    filter: grayscale(0.65);
+}
+
+.selection-draw-mode .deck-card a {
+    cursor: default;
+}
+
+.selection-draw-mode .deck-card img {
+    cursor: pointer;
+}
+
+.selection-draw-mode .link-badge {
+    display: none;
+}
+
+.tier-label {
+    position: relative;
+}
+
+.tier-row-actions {
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    display: none;
+    gap: 3px;
+    transform: translateX(-50%);
+}
+
+.selection-draw-mode .tier-row-actions {
+    display: flex;
+}
+
+.tier-row-actions button {
+    padding: 2px 5px;
+    color: #fff;
+    font: inherit;
+    font-size: 0.62rem;
+    line-height: 1.2;
+    cursor: pointer;
+    background: rgba(45, 37, 31, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 4px;
+}
+
+.tier-row-actions button:hover {
+    background: rgba(45, 37, 31, 0.82);
+}
+
+@media (max-width: 760px) {
+    .selection-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .tier-row-actions {
+        top: 50%;
+        right: 6px;
+        bottom: auto;
+        left: auto;
+        transform: translateY(-50%);
+    }
+
+    .tier-label > span {
+        position: absolute;
+        left: 8px;
+    }
+}
