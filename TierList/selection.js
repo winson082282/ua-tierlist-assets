@@ -2,16 +2,13 @@
     'use strict';
 
     const SELECT_PARAM = 'select';
-    const LEGACY_DECKS_PARAM = 'ua-decks';
-    const RESULT_PARAM = 'ua-result';
-    const VERSION_PARAM = 'ua-v';
-    const URL_VERSION = '1';
     const URL_WARNING_LENGTH = 1800;
     const elements = {};
     const cardsById = new Map();
     const selectedIds = new Set();
     let selectionMode = 'view';
     let drawResult = [];
+    let drawSourcesById = new Map();
 
     function byId(id) {
         return document.getElementById(id);
@@ -39,12 +36,6 @@
         return Array.from(selectedIds)
             .map(function (id) { return cardsById.get(id); })
             .filter(Boolean);
-    }
-
-    function currentOutputCards() {
-        return drawResult.length
-            ? drawResult.reduce(function (cards, result) { return cards.concat(result); }, [])
-            : currentSelectedCards();
     }
 
     function renderSelectedDecks() {
@@ -86,42 +77,22 @@
             if (!window.LZString || typeof window.LZString.decompressFromEncodedURIComponent !== 'function') {
                 throw new Error('網址解壓縮元件尚未載入，請檢查網路連線後重新整理。');
             }
-            if (params.has(VERSION_PARAM) && params.get(VERSION_PARAM) !== URL_VERSION) {
-                throw new Error('分享網址版本不支援。');
-            }
             const decoded = window.LZString.decompressFromEncodedURIComponent(params.get(SELECT_PARAM));
             if (!decoded) throw new Error('分享網址的 select 參數無法解壓縮。');
             const ids = decoded.split('|').map(function (id) { return id.trim(); }).filter(Boolean);
             if (!ids.length) throw new Error('分享網址沒有有效的牌組 ID。');
             return ids;
         }
-
-        if (params.has(LEGACY_DECKS_PARAM)) {
-            if (params.get(VERSION_PARAM) !== URL_VERSION) {
-                throw new Error('舊版分享網址版本不支援。');
-            }
-            const ids = params.get(LEGACY_DECKS_PARAM).split(',').map(function (id) {
-                return id.trim();
-            }).filter(Boolean);
-            if (!ids.length) throw new Error('分享網址沒有有效的牌組 ID。');
-            return ids;
-        }
         return null;
     }
 
-    function makeShareUrl(ids, resultGroups) {
+    function makeShareUrl(ids) {
         const distinctIds = Array.from(new Set(ids));
         const url = new URL(window.location.href);
-        url.searchParams.set(VERSION_PARAM, URL_VERSION);
         url.searchParams.set(SELECT_PARAM, compressDeckIds(distinctIds));
-        url.searchParams.delete(LEGACY_DECKS_PARAM);
-        if (resultGroups && resultGroups.length) {
-            url.searchParams.set(RESULT_PARAM, resultGroups.map(function (group) {
-                return group.map(function (card) { return card.id; }).join(',');
-            }).join(';'));
-        } else {
-            url.searchParams.delete(RESULT_PARAM);
-        }
+        url.searchParams.delete('ua-v');
+        url.searchParams.delete('ua-result');
+        url.searchParams.delete('ua-decks');
         url.searchParams.delete('ua-count');
         url.searchParams.delete('ua-cap');
         url.searchParams.delete('ua-repeat');
@@ -129,14 +100,14 @@
     }
 
     async function shareSelectedDecks() {
-        const cards = currentOutputCards();
+        const cards = currentSelectedCards();
         if (!cards.length) {
-            setMessage('請先選取牌組或進行抽選，再複製分享網址。', true);
+            setMessage('請先選取牌組，再複製分享網址。', true);
             return;
         }
 
         try {
-            const url = makeShareUrl(cards.map(function (card) { return card.id; }), drawResult);
+            const url = makeShareUrl(cards.map(function (card) { return card.id; }));
             await copyShareUrl(url);
             setMessage(url.length > URL_WARNING_LENGTH
                 ? '分享網址已複製；網址較長，部分平台可能無法完整傳送。'
@@ -199,45 +170,19 @@
             return;
         }
 
-        if (!deckIds) {
-            if (params.has(RESULT_PARAM)) {
-                setMessage('分享網址缺少牌組資料，無法還原抽選結果。', true);
-            }
-            return;
-        }
+        if (!deckIds) return;
 
         const resolved = resolveDeckIds(deckIds);
         resolved.cards.forEach(function (card) { selectedIds.add(card.id); });
 
-        const settingWarnings = [];
-        const sharedResult = params.get(RESULT_PARAM);
-        let missingResult = [];
-        if (params.has(RESULT_PARAM)) {
-            const resultGroups = String(sharedResult || '').split(';').map(function (group) {
-                return group.split(',').map(function (id) { return id.trim(); }).filter(Boolean);
-            }).filter(function (group) { return group.length > 0; });
-            if (!resultGroups.length) settingWarnings.push('抽選結果參數沒有有效的牌組 ID');
-            drawResult = resultGroups.map(function (group) {
-                const result = resolveDeckIds(group);
-                missingResult = missingResult.concat(result.missing);
-                return result.cards;
-            }).filter(function (group) { return group.length > 0; });
-            elements.drawResult.hidden = drawResult.length === 0;
-            renderDrawResult();
-        }
-
         updateCustomInputs();
         renderSelectedDecks();
 
-        const missingIds = resolved.missing.concat(missingResult);
-        const warnings = [];
-        if (missingIds.length) warnings.push('有牌組 ID 已不存在，未載入：' + Array.from(new Set(missingIds)).join(', '));
-        if (settingWarnings.length) warnings.push(settingWarnings.join('、'));
-        if (!warnings.length) {
-            warnings.push('已從分享網址還原 '
-                + (sharedResult ? drawResult.length + ' 組抽選結果' : resolved.cards.length + ' 副牌組') + '。');
+        if (resolved.missing.length) {
+            setMessage('有牌組 ID 已不存在，未載入：' + Array.from(new Set(resolved.missing)).join(', '), true);
+        } else {
+            setMessage('已從分享網址還原 ' + resolved.cards.length + ' 副牌組。', false);
         }
-        setMessage(warnings.join('；'), missingIds.length > 0 || settingWarnings.length > 0);
     }
 
     function updateCustomInputs() {
@@ -308,21 +253,36 @@
         const baseIds = elements.useCurrentSelection.checked
             ? currentSelectedCards().map(function (card) { return card.id; })
             : readSourceIds(elements.sourceUrl1, 1);
-        const ids = baseIds.slice();
+        const ids = [];
+        const sourcesById = new Map();
+        function addSource(sourceNumber, sourceIds, showSource) {
+            ids.push.apply(ids, sourceIds);
+            if (!showSource) return;
+            sourceIds.forEach(function (id) {
+                if (!sourcesById.has(id)) sourcesById.set(id, []);
+                const label = ['來源一', '來源二', '來源三'][sourceNumber - 1];
+                if (!sourcesById.get(id).includes(label)) sourcesById.get(id).push(label);
+            });
+        }
+
+        addSource(1, baseIds, true);
 
         if (elements.sameSource2.checked) {
             ids.push.apply(ids, baseIds);
         } else {
-            ids.push.apply(ids, readSourceIds(elements.sourceUrl2, 2));
+            const sourceIds = readSourceIds(elements.sourceUrl2, 2);
+            addSource(2, sourceIds, !!elements.sourceUrl2.value.trim());
         }
         if (elements.sameSource3.checked) {
             ids.push.apply(ids, baseIds);
         } else {
-            ids.push.apply(ids, readSourceIds(elements.sourceUrl3, 3));
+            const sourceIds = readSourceIds(elements.sourceUrl3, 3);
+            addSource(3, sourceIds, !!elements.sourceUrl3.value.trim());
         }
 
         const uniqueIds = Array.from(new Set(ids));
         if (!uniqueIds.length) throw new Error('沒有可抽選的牌組，請先選牌或填入分享網址。');
+        drawSourcesById = sourcesById;
         return uniqueIds.map(function (id) { return cardsById.get(id); }).filter(Boolean);
     }
 
@@ -448,9 +408,14 @@
     function renderDrawResult() {
         elements.resultDecks.innerHTML = drawResult.map(function (result, index) {
             const decks = result.map(function (card) {
+                const sources = drawSourcesById.get(card.id) || [];
+                const sourceMarkup = sources.length
+                    ? '<small class="draw-result-sources">' + escapeHtml(sources.join('、')) + '</small>'
+                    : '';
                 return '<article class="draw-result-item">'
                     + '<img src="' + escapeHtml(card.src) + '" alt="' + escapeHtml(cardLabel(card)) + '" crossorigin="anonymous">'
                     + '<span>' + escapeHtml(cardLabel(card)) + '</span>'
+                    + sourceMarkup
                     + '<strong>' + card.score + '分</strong></article>';
             }).join('');
             const total = result.reduce(function (sum, card) { return sum + card.score; }, 0);
@@ -642,7 +607,7 @@
         renderSelectedDecks();
         updateCardSelectionState();
         const params = new URL(window.location.href).searchParams;
-        if (!params.has(SELECT_PARAM) && !params.has(LEGACY_DECKS_PARAM) && !params.has(RESULT_PARAM)) {
+        if (!params.has(SELECT_PARAM)) {
             setMessage('資料載入完成，共 ' + cardsById.size + ' 副牌組。', false);
         }
     }

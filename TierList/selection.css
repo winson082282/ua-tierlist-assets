@@ -137,6 +137,11 @@
     border-radius: 6px;
 }
 
+.draw-result-sources {
+    color: var(--text-sub);
+    font-size: 0.78rem;
+}
+
 .source-url-heading > label,
 .source-input > label,
 .randomizer-setting-title {
