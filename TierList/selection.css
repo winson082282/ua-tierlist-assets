@@ -35,7 +35,9 @@
 .selection-heading,
 .selection-actions,
 .selection-total,
-.randomizer-controls {
+.randomizer-controls,
+.randomizer-heading,
+.randomizer-actions {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -55,7 +57,6 @@
 }
 
 #selection-status,
-.selection-message,
 .source-settings p {
     margin: 4px 0;
     color: var(--text-sub);
@@ -68,7 +69,8 @@
 
 .selection-actions button,
 .randomizer-controls button,
-#use-draw-result-btn,
+.randomizer-actions button,
+#clear-draw-result-btn,
 .remove-selected-deck {
     padding: 7px 12px;
     color: #fff;
@@ -82,7 +84,8 @@
 
 .selection-actions button:hover,
 .randomizer-controls button:hover,
-#use-draw-result-btn:hover,
+.randomizer-actions button:hover,
+#clear-draw-result-btn:hover,
 .remove-selected-deck:hover {
     filter: brightness(0.96);
 }
@@ -106,6 +109,21 @@
     color: var(--text-main);
 }
 
+.randomizer-heading {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.randomizer-heading h3 {
+    margin: 0;
+}
+
+.randomizer-actions {
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+}
+
 .draw-result-decks {
     display: grid;
     gap: 8px;
@@ -121,13 +139,12 @@
 
 .source-url-heading > label,
 .source-input > label,
-.randomizer-controls > label {
+.randomizer-setting-title {
     font-weight: 700;
 }
 
 .source-input input[type="text"],
-.randomizer-controls input[type="number"],
-.randomizer-controls select {
+.randomizer-controls input[type="number"] {
     box-sizing: border-box;
     min-width: 0;
     padding: 8px;
@@ -143,7 +160,7 @@
     overflow-wrap: anywhere;
 }
 
-.selection-message.is-error {
+#selection-status.is-error {
     color: #b03d33;
 }
 
@@ -151,8 +168,68 @@
     flex-wrap: wrap;
 }
 
+.randomizer-setting {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 11px;
+    border-radius: 9px;
+}
+
+.randomizer-setting-count {
+    background-color: rgba(236, 230, 220, 0.48);
+}
+
+.randomizer-setting-cap {
+    background-color: rgba(229, 234, 227, 0.48);
+}
+
+.randomizer-setting-title {
+    margin-right: 2px;
+}
+
+.randomizer-option,
+.randomizer-custom-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.randomizer-option {
+    cursor: pointer;
+}
+
+.randomizer-custom-option {
+    gap: 6px;
+}
+
 .randomizer-controls input[type="number"] {
     width: 88px;
+}
+
+.draw-repeat-setting {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 9px;
+    padding: 9px 11px;
+    background-color: rgba(232, 229, 238, 0.48);
+    border-radius: 9px;
+}
+
+.draw-repeat-setting label {
+    font-weight: 700;
+}
+
+.draw-repeat-setting input[type="number"] {
+    width: 72px;
+}
+
+.draw-repeat-setting span {
+    flex-basis: 100%;
+    color: var(--text-sub);
+    font-size: 0.85rem;
 }
 
 .selection-check {
@@ -160,6 +237,18 @@
     align-items: center;
     gap: 5px;
     font-size: 0.9rem;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 .source-settings {
@@ -245,8 +334,55 @@
     border-radius: 10px;
 }
 
+.draw-result-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.draw-result-section-heading h3 {
+    margin: 0;
+}
+
 .draw-result-decks {
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.draw-result-group {
+    box-sizing: border-box;
+    flex: 1 1 var(--result-width, 160px);
+    min-width: 0;
+    padding: 10px;
+    background: rgba(250, 246, 240, 0.62);
+    border: 1px solid var(--panel-border);
+    border-radius: 9px;
+}
+
+.draw-result-heading {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.draw-result-heading h4,
+.draw-result-heading p {
+    margin: 0;
+}
+
+.draw-result-group-decks {
+    display: grid;
+    grid-template-columns: repeat(var(--result-columns, 1), minmax(100px, 1fr));
+    gap: 8px;
+    overflow-x: auto;
 }
 
 .draw-result-item {

@@ -95,48 +95,83 @@
         <p id="selection-status" role="status" aria-live="polite">正在載入牌組資料...</p>
       </div>
       <div class="selection-actions">
+        <button type="button" id="select-all-decks-btn">全選</button>
         <button type="button" id="clear-selection-btn">清除已選</button>
         <button type="button" id="share-selection-btn">複製選取網址</button>
         <button type="button" id="export-selection-btn">匯出圖片</button>
       </div>
     </div>
 
-    <section id="draw-result" class="draw-result" aria-live="polite" hidden>
-      <h3>抽選結果</h3>
-      <div id="draw-result-decks" class="draw-result-decks"></div>
-      <p>抽選總分：<strong id="draw-result-total">0</strong></p>
-      <button type="button" id="use-draw-result-btn">將結果加入已選牌組</button>
-    </section>
-
     <section class="selection-card" aria-labelledby="randomizer-title">
-      <h3 id="randomizer-title">隨機抽選</h3>
+      <div class="randomizer-heading">
+        <h3 id="randomizer-title">隨機抽選</h3>
+      </div>
       <div class="randomizer-controls">
-        <label for="draw-count">抽選數量</label>
-        <select id="draw-count">
-          <option value="1">單副</option>
-          <option value="2">雙副</option>
-          <option value="3">三副</option>
-          <option value="custom">自訂</option>
-        </select>
-        <input id="draw-count-custom" type="number" min="1" max="20" value="4" aria-label="自訂抽選數量" hidden>
+        <div class="randomizer-setting randomizer-setting-count" role="group" aria-labelledby="draw-count-title">
+          <span class="randomizer-setting-title" id="draw-count-title">抽選數量</span>
+          <label class="randomizer-option">
+            <input type="radio" name="draw-count" value="1" checked>
+            <span>單副</span>
+          </label>
+          <label class="randomizer-option">
+            <input type="radio" name="draw-count" value="2">
+            <span>雙副</span>
+          </label>
+          <label class="randomizer-option">
+            <input type="radio" name="draw-count" value="3">
+            <span>三副</span>
+          </label>
+          <div class="randomizer-custom-option">
+            <label class="randomizer-option">
+              <input type="radio" name="draw-count" value="custom">
+              <span>自訂</span>
+            </label>
+            <input id="draw-count-custom" type="number" min="1" max="20" step="1" value="4" aria-label="自訂抽選數量" hidden>
+          </div>
+        </div>
 
-        <label for="score-cap">總分上限</label>
-        <select id="score-cap">
-          <option value="10">10 分</option>
-          <option value="11">11 分</option>
-          <option value="12" selected>12 分</option>
-          <option value="custom">自訂</option>
-        </select>
-        <input id="score-cap-custom" type="number" min="0" max="100" value="12" aria-label="自訂總分上限" hidden>
+        <div class="randomizer-setting randomizer-setting-cap" role="group" aria-labelledby="score-cap-title">
+          <span class="randomizer-setting-title" id="score-cap-title">總分上限</span>
+          <label class="randomizer-option">
+            <input type="radio" name="score-cap" value="10" checked>
+            <span>10 分</span>
+          </label>
+          <label class="randomizer-option">
+            <input type="radio" name="score-cap" value="11">
+            <span>11 分</span>
+          </label>
+          <label class="randomizer-option">
+            <input type="radio" name="score-cap" value="12">
+            <span>12 分</span>
+          </label>
+          <div class="randomizer-custom-option">
+            <label class="randomizer-option">
+              <input type="radio" name="score-cap" value="custom">
+              <span>自訂</span>
+            </label>
+            <input id="score-cap-custom" type="number" min="1" max="100" step="1" value="13" aria-label="自訂總分上限" hidden>
+          </div>
+        </div>
 
-        <label class="selection-check">
-          <input id="allow-duplicate-decks" type="checkbox">
-          <span>允許牌組重複</span>
-        </label>
-        <button type="button" id="draw-decks-btn">開始抽選</button>
+        <div class="draw-repeat-setting">
+          <label for="draw-repeat-count">抽選次數（1–10 次）</label>
+          <input id="draw-repeat-count" type="number" min="1" max="10" step="1" value="3">
+        </div>
+        <div class="randomizer-actions">
+          <label class="selection-check">
+            <input id="allow-duplicate-decks" type="checkbox">
+            <span>同組內允許重複</span>
+          </label>
+          <label class="selection-check" title="開啟後，系統會從牌池中篩選出總分剛好等於上限的組合。例如上限為 10 分且每組 3 副時，只會抽出總和為 10 分的結果，如 3+3+4 或 1+4+5。">
+            <input id="exact-score-match" type="checkbox" aria-describedby="exact-score-match-description">
+            <span>總分精準匹配</span>
+          </label>
+          <span id="exact-score-match-description" class="visually-hidden">開啟後，系統會從牌池中篩選出總分剛好等於上限的組合。例如上限為 10 分且每組 3 副時，只會抽出總和為 10 分的結果，如 3+3+4 或 1+4+5。</span>
+          <button type="button" id="draw-decks-btn">開始抽選</button>
+          <button type="button" id="clear-draw-result-btn">清除結果</button>
+        </div>
       </div>
     </section>
-
     <section class="source-settings" aria-labelledby="source-settings-title">
       <h3 id="source-settings-title">抽選來源設定（最多三個分享網址）</h3>
       <p>來源一未填寫時，使用目前「已選牌組」作為候選池。來源二、三為選填。</p>
@@ -180,8 +215,12 @@
         </label>
       </div>
     </section>
-
-    <p id="selection-message" class="selection-message" role="status" aria-live="polite"></p>
+    <section id="draw-result" class="draw-result" aria-live="polite" hidden>
+      <div class="draw-result-section-heading">
+        <h3>抽選結果</h3>
+      </div>
+      <div id="draw-result-decks" class="draw-result-decks"></div>
+    </section>
   </section>
 
   <br/>

@@ -27,9 +27,8 @@
     }
 
     function setMessage(message, isError) {
-        elements.message.textContent = message || '';
-        elements.message.classList.toggle('is-error', !!isError);
         elements.status.textContent = message || '';
+        elements.status.classList.toggle('is-error', !!isError);
     }
 
     function cardLabel(card) {
@@ -43,7 +42,9 @@
     }
 
     function currentOutputCards() {
-        return drawResult.length ? drawResult : currentSelectedCards();
+        return drawResult.length
+            ? drawResult.reduce(function (cards, result) { return cards.concat(result); }, [])
+            : currentSelectedCards();
     }
 
     function renderSelectedDecks() {
@@ -108,14 +109,16 @@
         return null;
     }
 
-    function makeShareUrl(ids, isDrawResult) {
+    function makeShareUrl(ids, resultGroups) {
         const distinctIds = Array.from(new Set(ids));
         const url = new URL(window.location.href);
         url.searchParams.set(VERSION_PARAM, URL_VERSION);
         url.searchParams.set(SELECT_PARAM, compressDeckIds(distinctIds));
         url.searchParams.delete(LEGACY_DECKS_PARAM);
-        if (isDrawResult) {
-            url.searchParams.set(RESULT_PARAM, ids.join(','));
+        if (resultGroups && resultGroups.length) {
+            url.searchParams.set(RESULT_PARAM, resultGroups.map(function (group) {
+                return group.map(function (card) { return card.id; }).join(',');
+            }).join(';'));
         } else {
             url.searchParams.delete(RESULT_PARAM);
         }
@@ -133,7 +136,7 @@
         }
 
         try {
-            const url = makeShareUrl(cards.map(function (card) { return card.id; }), drawResult.length > 0);
+            const url = makeShareUrl(cards.map(function (card) { return card.id; }), drawResult);
             await copyShareUrl(url);
             setMessage(url.length > URL_WARNING_LENGTH
                 ? '分享網址已複製；網址較長，部分平台可能無法完整傳送。'
@@ -210,11 +213,15 @@
         const sharedResult = params.get(RESULT_PARAM);
         let missingResult = [];
         if (params.has(RESULT_PARAM)) {
-            const resultIds = String(sharedResult || '').split(',').map(function (id) { return id.trim(); }).filter(Boolean);
-            if (!resultIds.length) settingWarnings.push('抽選結果參數沒有有效的牌組 ID');
-            const result = resolveDeckIds(resultIds);
-            drawResult = result.cards;
-            missingResult = result.missing;
+            const resultGroups = String(sharedResult || '').split(';').map(function (group) {
+                return group.split(',').map(function (id) { return id.trim(); }).filter(Boolean);
+            }).filter(function (group) { return group.length > 0; });
+            if (!resultGroups.length) settingWarnings.push('抽選結果參數沒有有效的牌組 ID');
+            drawResult = resultGroups.map(function (group) {
+                const result = resolveDeckIds(group);
+                missingResult = missingResult.concat(result.missing);
+                return result.cards;
+            }).filter(function (group) { return group.length > 0; });
             elements.drawResult.hidden = drawResult.length === 0;
             renderDrawResult();
         }
@@ -228,14 +235,19 @@
         if (settingWarnings.length) warnings.push(settingWarnings.join('、'));
         if (!warnings.length) {
             warnings.push('已從分享網址還原 '
-                + (sharedResult ? drawResult.length + ' 副抽選結果' : resolved.cards.length + ' 副牌組') + '。');
+                + (sharedResult ? drawResult.length + ' 組抽選結果' : resolved.cards.length + ' 副牌組') + '。');
         }
         setMessage(warnings.join('；'), missingIds.length > 0 || settingWarnings.length > 0);
     }
 
     function updateCustomInputs() {
-        elements.drawCountCustom.hidden = elements.drawCount.value !== 'custom';
-        elements.scoreCapCustom.hidden = elements.scoreCap.value !== 'custom';
+        elements.drawCountCustom.hidden = selectedRadioValue('draw-count') !== 'custom';
+        elements.scoreCapCustom.hidden = selectedRadioValue('score-cap') !== 'custom';
+    }
+
+    function selectedRadioValue(name) {
+        const selected = document.querySelector('input[name="' + name + '"]:checked');
+        return selected ? selected.value : '';
     }
 
     function updateSourceInputStates() {
@@ -251,19 +263,29 @@
     }
 
     function getDrawSettings() {
-        const count = Number(elements.drawCount.value === 'custom'
+        const count = Number(selectedRadioValue('draw-count') === 'custom'
             ? elements.drawCountCustom.value
-            : elements.drawCount.value);
-        const cap = Number(elements.scoreCap.value === 'custom'
+            : selectedRadioValue('draw-count'));
+        const cap = Number(selectedRadioValue('score-cap') === 'custom'
             ? elements.scoreCapCustom.value
-            : elements.scoreCap.value);
+            : selectedRadioValue('score-cap'));
+        const repeat = Number(elements.drawRepeatCount.value);
         if (!Number.isInteger(count) || count < 1 || count > 20) {
             throw new Error('抽選數量必須是 1 到 20 的整數。');
         }
-        if (!Number.isInteger(cap) || cap < 0 || cap > 100) {
-            throw new Error('總分上限必須是 0 到 100 的整數。');
+        if (!Number.isInteger(cap) || cap < 1 || cap > 100) {
+            throw new Error('總分上限必須是 1 到 100 的正整數。');
         }
-        return { count: count, cap: cap, allowDuplicates: elements.allowDuplicates.checked };
+        if (!Number.isInteger(repeat) || repeat < 1 || repeat > 10) {
+            throw new Error('抽選次數必須是 1 到 10 的整數。');
+        }
+        return {
+            count: count,
+            cap: cap,
+            repeat: repeat,
+            allowDuplicates: elements.allowDuplicates.checked,
+            exactScoreMatch: elements.exactScoreMatch.checked
+        };
     }
 
     function readSourceIds(input, sourceNumber) {
@@ -324,7 +346,7 @@
         if (settings.allowDuplicates) {
             const memo = new Map();
             function canComplete(remaining, budget) {
-                if (remaining === 0) return true;
+                if (remaining === 0) return !settings.exactScoreMatch || budget === 0;
                 if (budget < 0 || eligible.length === 0) return false;
                 const key = remaining + ':' + budget;
                 if (memo.has(key)) return memo.get(key);
@@ -354,7 +376,7 @@
         if (eligible.length < settings.count) return null;
         const memo = new Map();
         function canComplete(start, remaining, budget) {
-            if (remaining === 0) return true;
+            if (remaining === 0) return !settings.exactScoreMatch || budget === 0;
             if (eligible.length - start < remaining || budget < 0) return false;
             const key = start + ':' + remaining + ':' + budget;
             if (memo.has(key)) return memo.get(key);
@@ -403,32 +425,52 @@
             return;
         }
 
-        const result = findRandomCombination(candidates, settings);
-        if (!result) {
-            const withinCap = candidates.filter(function (card) { return card.score <= settings.cap; }).length;
-            setMessage('沒有符合條件的組合：候選牌組 ' + candidates.length + ' 副，其中 ' + withinCap
-                + ' 副不超過 ' + settings.cap + ' 分；請調整抽選數量、分數上限或重複規則。', true);
-            elements.drawResult.hidden = true;
-            drawResult = [];
-            return;
+        const results = [];
+        for (let index = 0; index < settings.repeat; index++) {
+            const result = findRandomCombination(candidates, settings);
+            if (!result) {
+                const withinCap = candidates.filter(function (card) { return card.score <= settings.cap; }).length;
+                setMessage('第 ' + (index + 1) + ' 次抽選沒有符合條件的組合：候選牌組 ' + candidates.length + ' 副，其中 ' + withinCap
+                    + ' 副不超過 ' + settings.cap + ' 分；請調整抽選數量、分數上限、重複規則或總分精準匹配設定。', true);
+                elements.drawResult.hidden = true;
+                drawResult = [];
+                return;
+            }
+            results.push(result);
         }
 
-        drawResult = result;
+        drawResult = results;
         elements.drawResult.hidden = false;
         renderDrawResult();
-        setMessage('抽選完成：' + result.length + ' 副，總分 '
-            + elements.resultTotal.textContent + '／' + settings.cap + ' 分。', false);
+        setMessage('抽選完成，共產生 ' + results.length + ' 組結果。', false);
     }
 
     function renderDrawResult() {
-        const result = drawResult;
-        elements.resultDecks.innerHTML = result.map(function (card) {
-            return '<article class="draw-result-item">'
-                + '<img src="' + escapeHtml(card.src) + '" alt="' + escapeHtml(cardLabel(card)) + '" crossorigin="anonymous">'
-                + '<span>' + escapeHtml(cardLabel(card)) + '</span>'
-                + '<strong>' + card.score + '分</strong></article>';
+        elements.resultDecks.innerHTML = drawResult.map(function (result, index) {
+            const decks = result.map(function (card) {
+                return '<article class="draw-result-item">'
+                    + '<img src="' + escapeHtml(card.src) + '" alt="' + escapeHtml(cardLabel(card)) + '" crossorigin="anonymous">'
+                    + '<span>' + escapeHtml(cardLabel(card)) + '</span>'
+                    + '<strong>' + card.score + '分</strong></article>';
+            }).join('');
+            const total = result.reduce(function (sum, card) { return sum + card.score; }, 0);
+            const totalMarkup = result.length > 1
+                ? '<p>抽選總分：<strong>' + total + '</strong></p>'
+                : '';
+            const columns = Math.min(result.length, 3);
+            const width = Math.max(160, 22 + columns * 100 + (columns - 1) * 8);
+            return '<section class="draw-result-group" style="--result-columns:' + columns + ';--result-width:' + width + 'px" aria-labelledby="draw-result-title-' + (index + 1) + '">'
+                + '<div class="draw-result-heading"><h4 id="draw-result-title-' + (index + 1) + '">抽選結果' + (index + 1) + '</h4>'
+                + totalMarkup + '</div>'
+                + '<div class="draw-result-group-decks">' + decks + '</div></section>';
         }).join('');
-        elements.resultTotal.textContent = String(result.reduce(function (sum, card) { return sum + card.score; }, 0));
+    }
+
+    function clearDrawResult() {
+        drawResult = [];
+        elements.resultDecks.innerHTML = '';
+        elements.drawResult.hidden = true;
+        setMessage('已清除抽選結果。', false);
     }
 
     async function decodeQrImage(file) {
@@ -610,12 +652,11 @@
         elements.panel = byId('selection-panel');
         elements.modeBar = byId('selection-mode-bar');
         elements.status = byId('selection-status');
-        elements.message = byId('selection-message');
-        elements.drawCount = byId('draw-count');
         elements.drawCountCustom = byId('draw-count-custom');
-        elements.scoreCap = byId('score-cap');
         elements.scoreCapCustom = byId('score-cap-custom');
+        elements.drawRepeatCount = byId('draw-repeat-count');
         elements.allowDuplicates = byId('allow-duplicate-decks');
+        elements.exactScoreMatch = byId('exact-score-match');
         elements.sourceUrl1 = byId('source-url-1');
         elements.sourceUrl2 = byId('source-url-2');
         elements.sourceUrl3 = byId('source-url-3');
@@ -626,7 +667,6 @@
         elements.sameSource3 = byId('source-same-3');
         elements.drawResult = byId('draw-result');
         elements.resultDecks = byId('draw-result-decks');
-        elements.resultTotal = byId('draw-result-total');
         elements.exportButton = byId('export-selection-btn');
     }
 
@@ -693,8 +733,16 @@
             renderSelectedDecks();
             setMessage('已清除所有選取；目前選取 0 副牌組。', false);
         });
+        byId('select-all-decks-btn').addEventListener('click', function () {
+            cardsById.forEach(function (card) { selectedIds.add(card.id); });
+            drawResult = [];
+            elements.drawResult.hidden = true;
+            renderSelectedDecks();
+            setMessage('已全選所有牌組，共 ' + selectedIds.size + ' 副。', false);
+        });
         byId('share-selection-btn').addEventListener('click', shareSelectedDecks);
         byId('draw-decks-btn').addEventListener('click', drawDecks);
+        byId('clear-draw-result-btn').addEventListener('click', clearDrawResult);
         elements.exportButton.addEventListener('click', exportSelectionImage);
 
         elements.useCurrentSelection.addEventListener('change', updateSourceInputStates);
@@ -706,23 +754,15 @@
             });
         });
 
-        byId('use-draw-result-btn').addEventListener('click', function () {
-            selectedIds.clear();
-            drawResult.forEach(function (card) { selectedIds.add(card.id); });
-            drawResult = [];
-            elements.drawResult.hidden = true;
-            renderSelectedDecks();
-            setMessage('抽選結果已加入已選牌組。', false);
-        });
-
         elements.modeBar.addEventListener('change', function (event) {
             if (event.target.name !== 'selection-mode') return;
             applySelectionMode(event.target.value);
             setMessage(selectionMode === 'draw' ? '抽選模式：可選取牌組或使用分數列操作。' : '觀看模式：牌組連結可正常開啟。', false);
         });
 
-        elements.drawCount.addEventListener('change', updateCustomInputs);
-        elements.scoreCap.addEventListener('change', updateCustomInputs);
+        document.querySelectorAll('input[name="draw-count"], input[name="score-cap"]').forEach(function (radio) {
+            radio.addEventListener('change', updateCustomInputs);
+        });
         attachSourceFileInput(byId('source-qr-file-1'), elements.sourceUrl1, 1);
         attachSourceFileInput(byId('source-qr-file-2'), elements.sourceUrl2, 2);
         attachSourceFileInput(byId('source-qr-file-3'), elements.sourceUrl3, 3);
