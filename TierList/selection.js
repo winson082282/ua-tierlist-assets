@@ -178,6 +178,7 @@
         const table = elements['sourceBreakdown' + sourceNumber];
         const body = table.tBodies[0];
         const rows = document.createDocumentFragment();
+        const colorTotals = new Map(colorLabels.map(function (color) { return [color, 0]; }));
         let rowCount = 0;
         scores.forEach(function (score) {
             const scoreCounts = counts.get(score);
@@ -188,15 +189,41 @@
             heading.scope = 'row';
             heading.textContent = score + '分';
             row.appendChild(heading);
+            let scoreTotal = 0;
             colorLabels.forEach(function (color) {
                 const cell = document.createElement('td');
                 const count = scoreCounts.get(color);
                 cell.textContent = count ? String(count) : '';
                 row.appendChild(cell);
+                scoreTotal += count;
+                colorTotals.set(color, colorTotals.get(color) + count);
             });
+            const totalCell = document.createElement('td');
+            totalCell.textContent = String(scoreTotal);
+            row.appendChild(totalCell);
             rows.appendChild(row);
             rowCount++;
         });
+        if (rowCount > 0) {
+            const totalRow = document.createElement('tr');
+            totalRow.className = 'source-breakdown-total-row';
+            const totalHeading = document.createElement('th');
+            totalHeading.scope = 'row';
+            totalHeading.textContent = '加總';
+            totalRow.appendChild(totalHeading);
+            let grandTotal = 0;
+            colorLabels.forEach(function (color) {
+                const cell = document.createElement('td');
+                const count = colorTotals.get(color);
+                cell.textContent = count ? String(count) : '';
+                totalRow.appendChild(cell);
+                grandTotal += count;
+            });
+            const grandTotalCell = document.createElement('td');
+            grandTotalCell.textContent = String(grandTotal);
+            totalRow.appendChild(grandTotalCell);
+            rows.appendChild(totalRow);
+        }
         body.replaceChildren(rows);
         table.hidden = rowCount === 0;
         const warnings = [];

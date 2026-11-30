@@ -473,6 +473,16 @@
     font-weight: 700;
 }
 
+.source-breakdown tr > :nth-child(7) {
+    color: var(--text-main);
+    font-weight: 700;
+}
+
+.source-breakdown-total-row > * {
+    border-top-width: 2px;
+    font-weight: 700;
+}
+
 .source-breakdown tr > :nth-child(2) {
     color: var(--color-yellow-text);
 }
