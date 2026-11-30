@@ -6,6 +6,7 @@
     const elements = {};
     const cardsById = new Map();
     const selectedIds = new Set();
+    let cardsReady = false;
     let selectionMode = 'view';
     let drawResult = [];
 
@@ -39,6 +40,9 @@
 
     function renderSelectedDecks() {
         updateCardSelectionState();
+        const cards = currentSelectedCards();
+        elements.sourceCount1.textContent = '牌組數：' + cards.length + '副。';
+        renderSourceBreakdown(1, cards, 0);
     }
 
     function updateCardSelectionState(root) {
@@ -154,6 +158,41 @@
         return ids;
     }
 
+    function renderSourceBreakdown(sourceNumber, cards, missingCount) {
+        const colorLabels = ['黃', '藍', '紫', '綠', '紅'];
+        const scores = Array.from({ length: 11 }, function (_, index) { return 10 - index; });
+        const colorCounts = new Map(colorLabels.map(function (color) { return [color, 0]; }));
+        const scoreCounts = new Map(scores.map(function (score) { return [score, 0]; }));
+        let unknownColors = 0;
+        let unknownScores = 0;
+
+        cards.forEach(function (card) {
+            if (colorCounts.has(card.color)) colorCounts.set(card.color, colorCounts.get(card.color) + 1);
+            else unknownColors++;
+            if (scoreCounts.has(card.score)) scoreCounts.set(card.score, scoreCounts.get(card.score) + 1);
+            else unknownScores++;
+        });
+
+        function renderItems(element, labels, counts, suffix) {
+            element.replaceChildren();
+            const present = labels.filter(function (label) { return counts.get(label) > 0; });
+            present.forEach(function (label, index) {
+                const item = document.createElement('span');
+                item.textContent = label + suffix + '：' + counts.get(label) + '副'
+                    + (index === present.length - 1 ? '。' : '、');
+                element.appendChild(item);
+            });
+        }
+
+        renderItems(elements['sourceColors' + sourceNumber], colorLabels, colorCounts, '色');
+        renderItems(elements['sourceScores' + sourceNumber], scores, scoreCounts, '分');
+        const warnings = [];
+        if (missingCount) warnings.push('未辨識 ' + missingCount + ' 副牌組，未列入顏色與分數統計。');
+        if (unknownColors) warnings.push(unknownColors + ' 副牌組的顏色無法統計。');
+        if (unknownScores) warnings.push(unknownScores + ' 副牌組的分數不在 0–10 分範圍內。');
+        elements['sourceStatisticsWarning' + sourceNumber].textContent = warnings.join(' ');
+    }
+
     function updateSourceCount(sourceNumber, uploadedFilePending) {
         const input = elements['sourceUrl' + sourceNumber];
         const countLabel = elements['sourceCount' + sourceNumber];
@@ -161,17 +200,29 @@
         if (!value) {
             countLabel.textContent = uploadedFilePending ? '牌組數：無法統計' : '';
             countLabel.classList.toggle('is-error', !!uploadedFilePending);
+            renderSourceBreakdown(sourceNumber, [], 0);
             return;
         }
 
+        let ids;
         try {
-            const ids = parseDeckIdsFromUrl(value);
-            countLabel.textContent = '牌組數：' + ids.length;
-            countLabel.classList.remove('is-error');
+            ids = parseDeckIdsFromUrl(value);
         } catch (error) {
             countLabel.textContent = '牌組數：無法統計';
             countLabel.classList.add('is-error');
+            renderSourceBreakdown(sourceNumber, [], 0);
+            return;
         }
+
+        countLabel.textContent = '牌組數：' + ids.length + '副。';
+        countLabel.classList.remove('is-error');
+        if (!cardsReady) {
+            renderSourceBreakdown(sourceNumber, [], 0);
+            elements['sourceStatisticsWarning' + sourceNumber].textContent = '牌組資料尚未載入，暫無法統計顏色與分數。';
+            return;
+        }
+        const resolved = resolveDeckIds(ids);
+        renderSourceBreakdown(sourceNumber, resolved.cards, resolved.missing.length);
     }
 
     function resolveDeckIds(ids) {
@@ -746,14 +797,17 @@
     }
 
     function initializeCards(cards) {
+        cardsReady = false;
         cardsById.clear();
         cards.forEach(function (card) {
             if (!card.id) throw new Error('牌組資料缺少穩定 ID，無法啟用選取功能。');
             if (cardsById.has(card.id)) throw new Error('牌組 ID 重複：' + card.id);
             cardsById.set(card.id, card);
         });
+        cardsReady = true;
         restoreFromCurrentUrl();
         renderSelectedDecks();
+        [2, 3].forEach(function (sourceNumber) { updateSourceCount(sourceNumber); });
         updateCardSelectionState();
         const params = new URL(window.location.href).searchParams;
         if (!params.has(SELECT_PARAM)) {
@@ -775,8 +829,12 @@
         elements.exactScoreMatch = byId('exact-score-match');
         elements.sourceUrl2 = byId('source-url-2');
         elements.sourceUrl3 = byId('source-url-3');
-        elements.sourceCount2 = byId('source-count-2');
-        elements.sourceCount3 = byId('source-count-3');
+        [1, 2, 3].forEach(function (sourceNumber) {
+            elements['sourceCount' + sourceNumber] = byId('source-count-' + sourceNumber);
+            elements['sourceColors' + sourceNumber] = byId('source-colors-' + sourceNumber);
+            elements['sourceScores' + sourceNumber] = byId('source-scores-' + sourceNumber);
+            elements['sourceStatisticsWarning' + sourceNumber] = byId('source-statistics-warning-' + sourceNumber);
+        });
         elements.sourceEnabled2 = byId('source-enabled-2');
         elements.sourceEnabled3 = byId('source-enabled-3');
         elements.source2Inputs = byId('source-2-inputs');
@@ -882,6 +940,7 @@
             elements['sourceUrl' + sourceNumber].addEventListener('input', function () {
                 updateSourceCount(sourceNumber);
             });
+            updateSourceCount(sourceNumber);
         });
         bindNumberStepper(elements.drawCount, elements.drawCountIncrement, elements.drawCountDecrement);
         bindNumberStepper(elements.scoreCap, elements.scoreCapIncrement, elements.scoreCapDecrement);

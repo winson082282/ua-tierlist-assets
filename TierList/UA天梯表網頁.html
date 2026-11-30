@@ -167,41 +167,64 @@
         </label>
       </div>
       <p>來源一使用目前「已選牌組」；啟用來源二或三時，請提供分享網址並設定該來源抽選數量。</p>
-      <div class="source-input" id="source-2-inputs" hidden>
-        <h4>來源二</h4>
-        <div class="source-draw-count">
-          <label for="source-draw-count-2">抽選數量（1–3 副）</label>
-          <div class="number-stepper">
-            <button type="button" id="source-2-count-decrement" aria-label="減少來源二抽選數量">-</button>
-            <input id="source-draw-count-2" type="number" min="1" max="3" step="1" value="1" aria-label="來源二抽選數量">
-            <button type="button" id="source-2-count-increment" aria-label="增加來源二抽選數量">+</button>
+      <div class="source-grid">
+        <div class="source-input" id="source-1-inputs">
+          <h4>來源一</h4>
+          <div class="selection-actions">
+            <button type="button" id="select-all-decks-btn">全選牌組</button>
+            <button type="button" id="clear-selection-btn">清除已選</button>
+            <button type="button" id="share-selection-btn">複製選取牌組網址</button>
+            <button type="button" id="export-selection-btn">匯出選取牌組圖片</button>
+          </div>
+          <div class="source-statistics" aria-live="polite">
+            <div id="source-count-1" class="source-count">牌組數：0副。</div>
+            <div id="source-colors-1" class="source-breakdown"></div>
+            <div id="source-scores-1" class="source-breakdown"></div>
+            <div id="source-statistics-warning-1" class="source-statistics-warning"></div>
           </div>
         </div>
-        <div class="source-url-heading">
-          <label for="source-url-2">網址</label>
-          <span id="source-count-2" class="source-count" aria-live="polite"></span>
-        </div>
-        <input id="source-url-2" type="text" placeholder="貼上分享網址" aria-label="來源二網址">
-        <label class="source-file-label" for="source-qr-file-2">讀取 QR 圖片</label>
-        <input id="source-qr-file-2" type="file" accept="image/*">
-      </div>
-      <div class="source-input" id="source-3-inputs" hidden>
-        <h4>來源三</h4>
-        <div class="source-draw-count">
-          <label for="source-draw-count-3">抽選數量（1–3 副）</label>
-          <div class="number-stepper">
-            <button type="button" id="source-3-count-decrement" aria-label="減少來源三抽選數量">-</button>
-            <input id="source-draw-count-3" type="number" min="1" max="3" step="1" value="1" aria-label="來源三抽選數量">
-            <button type="button" id="source-3-count-increment" aria-label="增加來源三抽選數量">+</button>
+        <div class="source-input" id="source-2-inputs" hidden>
+          <h4>來源二</h4>
+          <div class="source-draw-count">
+            <label for="source-draw-count-2">抽選數量（1–3 副）</label>
+            <div class="number-stepper">
+              <button type="button" id="source-2-count-decrement" aria-label="減少來源二抽選數量">-</button>
+              <input id="source-draw-count-2" type="number" min="1" max="3" step="1" value="1" aria-label="來源二抽選數量">
+              <button type="button" id="source-2-count-increment" aria-label="增加來源二抽選數量">+</button>
+            </div>
+          </div>
+          <div class="source-url-heading"><label for="source-url-2">網址</label></div>
+          <input id="source-url-2" type="text" placeholder="貼上分享網址" aria-label="來源二網址">
+          <label class="source-file-label" for="source-qr-file-2">讀取 QR 圖片</label>
+          <input id="source-qr-file-2" type="file" accept="image/*">
+          <div class="source-statistics" aria-live="polite">
+            <div id="source-count-2" class="source-count"></div>
+            <div id="source-colors-2" class="source-breakdown"></div>
+            <div id="source-scores-2" class="source-breakdown"></div>
+            <div id="source-statistics-warning-2" class="source-statistics-warning"></div>
           </div>
         </div>
-        <div class="source-url-heading">
-          <label for="source-url-3">網址</label>
-          <span id="source-count-3" class="source-count" aria-live="polite"></span>
+        <div class="source-input" id="source-3-inputs" hidden>
+          <h4>來源三</h4>
+          <div class="source-draw-count">
+            <label for="source-draw-count-3">抽選數量（1–3 副）</label>
+            <div class="number-stepper">
+              <button type="button" id="source-3-count-decrement" aria-label="減少來源三抽選數量">-</button>
+              <input id="source-draw-count-3" type="number" min="1" max="3" step="1" value="1" aria-label="來源三抽選數量">
+              <button type="button" id="source-3-count-increment" aria-label="增加來源三抽選數量">+</button>
+            </div>
+          </div>
+          <div class="source-url-heading"><label for="source-url-3">網址</label></div>
+          <input id="source-url-3" type="text" placeholder="貼上分享網址" aria-label="來源三網址">
+          <label class="source-file-label" for="source-qr-file-3">讀取 QR 圖片</label>
+          <input id="source-qr-file-3" type="file" accept="image/*">
+          <div class="source-statistics" aria-live="polite">
+            <div id="source-count-3" class="source-count"></div>
+            <div id="source-colors-3" class="source-breakdown"></div>
+            <div id="source-scores-3" class="source-breakdown"></div>
+            <div id="source-statistics-warning-3" class="source-statistics-warning"></div>
+          </div>
         </div>
-        <input id="source-url-3" type="text" placeholder="貼上分享網址" aria-label="來源三網址">
-        <label class="source-file-label" for="source-qr-file-3">讀取 QR 圖片</label>
-        <input id="source-qr-file-3" type="file" accept="image/*">
       </div>
     </section>
     <section id="draw-result" class="draw-result" aria-live="polite" hidden>
@@ -211,12 +234,6 @@
       </div>
       <div id="draw-result-decks" class="draw-result-decks"></div>
     </section>
-    <div class="selection-actions">
-      <button type="button" id="select-all-decks-btn">全選牌組</button>
-      <button type="button" id="clear-selection-btn">清除已選</button>
-      <button type="button" id="share-selection-btn">複製選取牌組網址</button>
-      <button type="button" id="export-selection-btn">匯出選取牌組圖片</button>
-    </div>
   </section>
 
   <br/>
