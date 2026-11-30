@@ -622,7 +622,12 @@
     function renderDrawResult() {
         const showSources = elements.sourceEnabled2.checked || elements.sourceEnabled3.checked;
         elements.resultDecks.innerHTML = drawResult.map(function (result, index) {
-            const decks = result.map(function (entry) {
+            const orderedResult = result.slice().sort(function (a, b) {
+                return a.sourceIndex - b.sourceIndex
+                    || b.card.score - a.card.score
+                    || (colorOrder[a.card.color] ?? 999) - (colorOrder[b.card.color] ?? 999);
+            });
+            const decks = orderedResult.map(function (entry) {
                 const card = entry.card;
                 const source = ['來源一', '來源二', '來源三'][entry.sourceIndex];
                 return '<article class="draw-result-item">'
