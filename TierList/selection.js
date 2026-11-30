@@ -766,26 +766,44 @@
 
         const button = elements.exportButton;
         const originalText = button.textContent;
-        const columns = Math.min(cards.length, 6);
-        const exportNode = document.createElement('div');
+        const target = document.querySelector('.tier-list-surface');
+        if (!target) {
+            setMessage('找不到分數表，無法匯出牌組圖片。', true);
+            return;
+        }
+
+        const selectedIdsForExport = new Set(cards.map(function (card) { return card.id; }));
+        const exportNode = target.cloneNode(true);
+        exportNode.classList.add('selection-draw-mode');
+        exportNode.querySelectorAll('[id]').forEach(function (element) {
+            element.removeAttribute('id');
+        });
         exportNode.style.position = 'fixed';
         exportNode.style.left = '-10000px';
         exportNode.style.top = '0';
-        exportNode.style.display = 'grid';
-        exportNode.style.gridTemplateColumns = 'repeat(' + columns + ', 120px)';
-        exportNode.style.gap = '8px';
-        exportNode.style.padding = '8px';
-        exportNode.style.backgroundColor = '#ffffff';
-        cards.forEach(function (card) {
-            const image = document.createElement('img');
-            image.alt = '';
-            image.crossOrigin = 'anonymous';
-            image.style.display = 'block';
-            image.style.width = '120px';
-            image.style.height = '120px';
-            image.style.objectFit = 'contain';
-            image.src = card.src;
-            exportNode.appendChild(image);
+        exportNode.style.width = target.getBoundingClientRect().width + 'px';
+        exportNode.style.backgroundColor = '#faf6f0';
+        exportNode.querySelectorAll('.tier-row').forEach(function (row) {
+            let selectedCount = 0;
+            row.querySelectorAll('.deck-card-wrapper[data-deck-id]').forEach(function (wrapper) {
+                if (!selectedIdsForExport.has(wrapper.dataset.deckId)) {
+                    wrapper.remove();
+                    return;
+                }
+
+                wrapper.style.display = '';
+                selectedCount += 1;
+            });
+
+            if (selectedCount === 0) {
+                row.remove();
+            } else {
+                row.style.display = '';
+            }
+        });
+        exportNode.querySelectorAll('img[data-src]').forEach(function (image) {
+            image.removeAttribute('loading');
+            image.src = image.dataset.src;
         });
 
         button.disabled = true;
@@ -796,7 +814,7 @@
             await Promise.all(Array.from(exportNode.querySelectorAll('img')).map(waitForOutputImage));
             const canvas = await window.html2canvas(exportNode, {
                 useCORS: true,
-                backgroundColor: '#ffffff',
+                backgroundColor: '#faf6f0',
                 scale: 2
             });
             const link = document.createElement('a');
