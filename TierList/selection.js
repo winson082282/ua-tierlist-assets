@@ -8,7 +8,6 @@
     const selectedIds = new Set();
     let selectionMode = 'view';
     let drawResult = [];
-    let drawSourcesById = new Map();
 
     function byId(id) {
         return document.getElementById(id);
@@ -69,7 +68,35 @@
         if (!window.LZString || typeof window.LZString.compressToEncodedURIComponent !== 'function') {
             throw new Error('網址壓縮元件尚未載入，請檢查網路連線後重新整理。');
         }
-        return window.LZString.compressToEncodedURIComponent(ids.join('|'));
+
+        const groupedIds = new Map();
+        ids.forEach(function (id) {
+            const match = /^([^-|]{3})-([^-|]{3})$/.exec(id);
+            if (!match) throw new Error('牌組 ID 格式不正確，無法產生分享網址：' + id);
+
+            if (!groupedIds.has(match[1])) groupedIds.set(match[1], []);
+            groupedIds.get(match[1]).push(match[2]);
+        });
+
+        const groupedPayload = Array.from(groupedIds.keys()).sort().map(function (prefix) {
+            return prefix + '-' + groupedIds.get(prefix).sort().join('');
+        }).join('|');
+
+        return window.LZString.compressToEncodedURIComponent(groupedPayload);
+    }
+
+    function expandGroupedDeckIds(value) {
+        const ids = [];
+        value.split('|').forEach(function (group) {
+            const match = /^([^-|]{3})-((?:[^-|]{3})+)$/.exec(group);
+            if (!match) throw new Error('分享網址的牌組 ID 格式不正確。');
+
+            for (let index = 0; index < match[2].length; index += 3) {
+                ids.push(match[1] + '-' + match[2].slice(index, index + 3));
+            }
+        });
+        if (!ids.length) throw new Error('分享網址沒有有效的牌組 ID。');
+        return ids;
     }
 
     function decodeDeckIds(params) {
@@ -79,9 +106,7 @@
             }
             const decoded = window.LZString.decompressFromEncodedURIComponent(params.get(SELECT_PARAM));
             if (!decoded) throw new Error('分享網址的 select 參數無法解壓縮。');
-            const ids = decoded.split('|').map(function (id) { return id.trim(); }).filter(Boolean);
-            if (!ids.length) throw new Error('分享網址沒有有效的牌組 ID。');
-            return ids;
+            return expandGroupedDeckIds(decoded);
         }
         return null;
     }
@@ -130,8 +155,8 @@
     }
 
     function updateSourceCount(sourceNumber, uploadedFilePending) {
-        const input = elements.sourceUrls[sourceNumber - 1];
-        const countLabel = elements.sourceCounts[sourceNumber - 1];
+        const input = elements['sourceUrl' + sourceNumber];
+        const countLabel = elements['sourceCount' + sourceNumber];
         const value = input.value.trim();
         if (!value) {
             countLabel.textContent = uploadedFilePending ? '牌組數：無法統計' : '';
@@ -172,70 +197,91 @@
 
         if (!deckIds) return;
 
+        applySelectionMode('draw');
         const resolved = resolveDeckIds(deckIds);
         resolved.cards.forEach(function (card) { selectedIds.add(card.id); });
 
-        updateCustomInputs();
         renderSelectedDecks();
-
-        if (resolved.missing.length) {
-            setMessage('有牌組 ID 已不存在，未載入：' + Array.from(new Set(resolved.missing)).join(', '), true);
-        } else {
-            setMessage('已從分享網址還原 ' + resolved.cards.length + ' 副牌組。', false);
-        }
-    }
-
-    function updateCustomInputs() {
-        elements.drawCountCustom.hidden = selectedRadioValue('draw-count') !== 'custom';
-        elements.scoreCapCustom.hidden = selectedRadioValue('score-cap') !== 'custom';
-    }
-
-    function selectedRadioValue(name) {
-        const selected = document.querySelector('input[name="' + name + '"]:checked');
-        return selected ? selected.value : '';
+        setMessage('已從分享網址還原 ' + resolved.cards.length + ' 副牌組。', false);
     }
 
     function updateSourceInputStates() {
-        const disabled = [
-            elements.useCurrentSelection.checked,
-            elements.sameSource2.checked,
-            elements.sameSource3.checked
-        ];
-        elements.sourceUrls.forEach(function (input, index) {
-            input.disabled = disabled[index];
-            byId('source-qr-file-' + (index + 1)).disabled = disabled[index];
+        [
+            {
+                enabled: elements.sourceEnabled2.checked,
+                section: elements.source2Inputs,
+                controls: [
+                    elements.sourceUrl2,
+                    elements.sourceQrFile2,
+                    elements.sourceDrawCount2,
+                    elements.source2CountIncrement,
+                    elements.source2CountDecrement
+                ]
+            },
+            {
+                enabled: elements.sourceEnabled3.checked,
+                section: elements.source3Inputs,
+                controls: [
+                    elements.sourceUrl3,
+                    elements.sourceQrFile3,
+                    elements.sourceDrawCount3,
+                    elements.source3CountIncrement,
+                    elements.source3CountDecrement
+                ]
+            }
+        ].forEach(function (source) {
+            source.controls.forEach(function (control) {
+                control.disabled = !source.enabled;
+            });
+            source.section.hidden = !source.enabled;
+        });
+        if (drawResult.length) renderDrawResult();
+    }
+
+    function clampNumericInput(input) {
+        const min = Number(input.min);
+        const max = Number(input.max);
+        const value = input.value.trim() ? input.valueAsNumber : min;
+        const clamped = Number.isFinite(value)
+            ? Math.min(max, Math.max(min, Math.round(value)))
+            : min;
+        input.value = String(clamped);
+        return clamped;
+    }
+
+    function bindNumberStepper(input, incrementButton, decrementButton) {
+        incrementButton.addEventListener('click', function () {
+            input.stepUp();
+        });
+        decrementButton.addEventListener('click', function () {
+            input.stepDown();
         });
     }
 
     function getDrawSettings() {
-        const count = Number(selectedRadioValue('draw-count') === 'custom'
-            ? elements.drawCountCustom.value
-            : selectedRadioValue('draw-count'));
-        const cap = Number(selectedRadioValue('score-cap') === 'custom'
-            ? elements.scoreCapCustom.value
-            : selectedRadioValue('score-cap'));
-        const repeat = Number(elements.drawRepeatCount.value);
-        if (!Number.isInteger(count) || count < 1 || count > 20) {
-            throw new Error('抽選數量必須是 1 到 20 的整數。');
-        }
-        if (!Number.isInteger(cap) || cap < 1 || cap > 100) {
-            throw new Error('總分上限必須是 1 到 100 的正整數。');
-        }
-        if (!Number.isInteger(repeat) || repeat < 1 || repeat > 10) {
-            throw new Error('抽選次數必須是 1 到 10 的整數。');
-        }
+        const count = clampNumericInput(elements.drawCount);
+        const cap = clampNumericInput(elements.scoreCap);
+        const repeat = clampNumericInput(elements.drawRepeatCount);
+        const quotas = [
+            count,
+            elements.sourceEnabled2.checked ? clampNumericInput(elements.sourceDrawCount2) : 0,
+            elements.sourceEnabled3.checked ? clampNumericInput(elements.sourceDrawCount3) : 0
+        ];
         return {
-            count: count,
+            quotas: quotas,
+            totalCount: quotas.reduce(function (sum, quota) { return sum + quota; }, 0),
             cap: cap,
             repeat: repeat,
-            allowDuplicates: elements.allowDuplicates.checked,
+            uniqueColors: elements.uniqueColors.checked,
+            uniqueSeries: elements.uniqueSeries.checked,
+            uniqueSeriesColors: elements.uniqueSeriesColors.checked,
             exactScoreMatch: elements.exactScoreMatch.checked
         };
     }
 
     function readSourceIds(input, sourceNumber) {
         const value = input.value.trim();
-        if (!value) return [];
+        if (!value) throw new Error('來源' + sourceNumber + '已啟用，請填入分享網址。');
         let ids;
         try {
             ids = parseDeckIdsFromUrl(value);
@@ -250,40 +296,46 @@
     }
 
     function getDrawCandidates() {
-        const baseIds = elements.useCurrentSelection.checked
-            ? currentSelectedCards().map(function (card) { return card.id; })
-            : readSourceIds(elements.sourceUrl1, 1);
-        const ids = [];
-        const sourcesById = new Map();
-        function addSource(sourceNumber, sourceIds, showSource) {
-            ids.push.apply(ids, sourceIds);
-            if (!showSource) return;
-            sourceIds.forEach(function (id) {
-                if (!sourcesById.has(id)) sourcesById.set(id, []);
-                const label = ['來源一', '來源二', '來源三'][sourceNumber - 1];
-                if (!sourcesById.get(id).includes(label)) sourcesById.get(id).push(label);
+        const sourcePools = [
+            {
+                number: 1,
+                ids: currentSelectedCards().map(function (card) { return card.id; })
+            }
+        ];
+        if (elements.sourceEnabled2.checked) {
+            sourcePools.push({ number: 2, ids: readSourceIds(elements.sourceUrl2, 2) });
+        }
+        if (elements.sourceEnabled3.checked) {
+            sourcePools.push({ number: 3, ids: readSourceIds(elements.sourceUrl3, 3) });
+        }
+
+        if (!sourcePools[0].ids.length) {
+            throw new Error('請先選取至少一副牌組作為來源一候選池。');
+        }
+
+        const candidatesById = new Map();
+        sourcePools.forEach(function (source) {
+            source.ids.forEach(function (id) {
+                if (!candidatesById.has(id)) {
+                    const match = /^([^-|]{3})-([RBGYP])[0-9]{2}$/.exec(id);
+                    if (!match) throw new Error('牌組 ID 格式不正確：' + id);
+                    candidatesById.set(id, {
+                        card: cardsById.get(id),
+                        series: match[1],
+                        color: match[2],
+                        seriesColor: match[1] + '-' + match[2],
+                        sourceIndexes: []
+                    });
+                }
+                const candidate = candidatesById.get(id);
+                const sourceIndex = source.number - 1;
+                if (!candidate.sourceIndexes.includes(sourceIndex)) {
+                    candidate.sourceIndexes.push(sourceIndex);
+                }
             });
-        }
+        });
 
-        addSource(1, baseIds, true);
-
-        if (elements.sameSource2.checked) {
-            ids.push.apply(ids, baseIds);
-        } else {
-            const sourceIds = readSourceIds(elements.sourceUrl2, 2);
-            addSource(2, sourceIds, !!elements.sourceUrl2.value.trim());
-        }
-        if (elements.sameSource3.checked) {
-            ids.push.apply(ids, baseIds);
-        } else {
-            const sourceIds = readSourceIds(elements.sourceUrl3, 3);
-            addSource(3, sourceIds, !!elements.sourceUrl3.value.trim());
-        }
-
-        const uniqueIds = Array.from(new Set(ids));
-        if (!uniqueIds.length) throw new Error('沒有可抽選的牌組，請先選牌或填入分享網址。');
-        drawSourcesById = sourcesById;
-        return uniqueIds.map(function (id) { return cardsById.get(id); }).filter(Boolean);
+        return Array.from(candidatesById.values());
     }
 
     function shuffled(values) {
@@ -298,78 +350,172 @@
     }
 
     function findRandomCombination(candidates, settings) {
-        const eligible = shuffled(candidates.filter(function (card) {
-            return Number.isInteger(card.score) && card.score >= 0 && card.score <= settings.cap;
+        const eligible = shuffled(candidates.filter(function (candidate) {
+            return Number.isInteger(candidate.card.score) && candidate.card.score >= 0 && candidate.card.score <= settings.cap;
         }));
         if (!eligible.length) return null;
 
-        if (settings.allowDuplicates) {
-            const memo = new Map();
-            function canComplete(remaining, budget) {
-                if (remaining === 0) return !settings.exactScoreMatch || budget === 0;
-                if (budget < 0 || eligible.length === 0) return false;
-                const key = remaining + ':' + budget;
-                if (memo.has(key)) return memo.get(key);
-                const possible = eligible.some(function (card) {
-                    return card.score <= budget && canComplete(remaining - 1, budget - card.score);
-                });
-                memo.set(key, possible);
-                return possible;
-            }
+        function remainingCount(quotas) {
+            return quotas.reduce(function (sum, quota) { return sum + quota; }, 0);
+        }
 
-            if (!canComplete(settings.count, settings.cap)) return null;
-            const result = [];
-            let remaining = settings.count;
-            let budget = settings.cap;
-            while (remaining > 0) {
-                const possibleCards = eligible.filter(function (card) {
-                    return card.score <= budget && canComplete(remaining - 1, budget - card.score);
-                });
-                const chosen = possibleCards[Math.floor(Math.random() * possibleCards.length)];
-                result.push(chosen);
-                budget -= chosen.score;
-                remaining -= 1;
-            }
+        function reduceQuota(quotas, sourceIndex) {
+            const result = quotas.slice();
+            result[sourceIndex] -= 1;
             return result;
         }
 
-        if (eligible.length < settings.count) return null;
         const memo = new Map();
-        function canComplete(start, remaining, budget) {
-            if (remaining === 0) return !settings.exactScoreMatch || budget === 0;
-            if (eligible.length - start < remaining || budget < 0) return false;
-            const key = start + ':' + remaining + ':' + budget;
-            if (memo.has(key)) return memo.get(key);
+        const colors = new Set();
+        const series = new Set();
+        const seriesColors = new Set();
+        // Either broader restriction already prevents a repeated series/color pair.
+        const checkSeriesColors = settings.uniqueSeriesColors && !settings.uniqueColors && !settings.uniqueSeries;
 
-            for (let index = start; index <= eligible.length - remaining; index++) {
-                if (eligible[index].score <= budget && canComplete(index + 1, remaining - 1, budget - eligible[index].score)) {
-                    memo.set(key, true);
-                    return true;
+        function conflicts(candidate) {
+            return (settings.uniqueColors && colors.has(candidate.color))
+                || (settings.uniqueSeries && series.has(candidate.series))
+                || (checkSeriesColors && seriesColors.has(candidate.seriesColor));
+        }
+
+        function addCandidate(candidate) {
+            if (settings.uniqueColors) colors.add(candidate.color);
+            if (settings.uniqueSeries) series.add(candidate.series);
+            if (checkSeriesColors) seriesColors.add(candidate.seriesColor);
+        }
+
+        function removeCandidate(candidate) {
+            if (settings.uniqueColors) colors.delete(candidate.color);
+            if (settings.uniqueSeries) series.delete(candidate.series);
+            if (checkSeriesColors) seriesColors.delete(candidate.seriesColor);
+        }
+
+        function hasEnoughCandidates(start, remaining, budget) {
+            const counts = [0, 0, 0, 0];
+            const availableColors = [new Set(), new Set(), new Set(), new Set()];
+            const availableSeries = [new Set(), new Set(), new Set(), new Set()];
+            const availablePairs = [new Set(), new Set(), new Set(), new Set()];
+            const scores = [];
+
+            for (let index = start; index < eligible.length; index++) {
+                const candidate = eligible[index];
+                if (candidate.card.score > budget || conflicts(candidate)) continue;
+                const sources = candidate.sourceIndexes.filter(function (sourceIndex) {
+                    return remaining[sourceIndex] > 0;
+                });
+                if (!sources.length) continue;
+                scores.push(candidate.card.score);
+                sources.push(3);
+                sources.forEach(function (sourceIndex) {
+                    counts[sourceIndex]++;
+                    if (settings.uniqueColors) availableColors[sourceIndex].add(candidate.color);
+                    if (settings.uniqueSeries) availableSeries[sourceIndex].add(candidate.series);
+                    if (checkSeriesColors) availablePairs[sourceIndex].add(candidate.seriesColor);
+                });
+            }
+
+            const needed = remaining.concat(remainingCount(remaining));
+            for (let index = 0; index < needed.length; index++) {
+                if (counts[index] < needed[index]
+                    || (settings.uniqueColors && availableColors[index].size < needed[index])
+                    || (settings.uniqueSeries && availableSeries[index].size < needed[index])
+                    || (checkSeriesColors && availablePairs[index].size < needed[index])) return false;
+            }
+
+            scores.sort(function (a, b) { return a - b; });
+            const count = needed[3];
+            const minimum = scores.slice(0, count).reduce(function (sum, score) { return sum + score; }, 0);
+            if (minimum > budget) return false;
+            const maximum = scores.slice(-count).reduce(function (sum, score) { return sum + score; }, 0);
+            if (!settings.exactScoreMatch) return true;
+            if (maximum < budget) return false;
+
+            // Every sum of count scores differs from count * base by a multiple of this GCD.
+            const base = scores[0];
+            const divisor = scores.reduce(function (gcd, score) {
+                let difference = score - base;
+                while (difference) {
+                    const remainder = gcd % difference;
+                    gcd = difference;
+                    difference = remainder;
                 }
+                return gcd;
+            }, 0);
+            return divisor ? (budget - count * base) % divisor === 0 : budget === count * base;
+        }
+
+        function canComplete(start, remaining, budget) {
+            if (remainingCount(remaining) === 0) return !settings.exactScoreMatch || budget === 0;
+            if (eligible.length - start < remainingCount(remaining) || budget < 0) return false;
+            if (settings.uniqueColors && remainingCount(remaining) > 5 - colors.size) return false;
+            const key = JSON.stringify([
+                start, remaining, budget,
+                Array.from(colors).sort(), Array.from(series).sort(), Array.from(seriesColors).sort()
+            ]);
+            if (memo.has(key)) return memo.get(key);
+            if (!hasEnoughCandidates(start, remaining, budget)) {
+                memo.set(key, false);
+                return false;
+            }
+
+            const candidate = eligible[start];
+            if (canComplete(start + 1, remaining, budget)) {
+                memo.set(key, true);
+                return true;
+            }
+            if (candidate.card.score <= budget && !conflicts(candidate)) {
+                addCandidate(candidate);
+                for (const sourceIndex of candidate.sourceIndexes) {
+                    if (remaining[sourceIndex] > 0
+                        && canComplete(start + 1, reduceQuota(remaining, sourceIndex), budget - candidate.card.score)) {
+                        removeCandidate(candidate);
+                        memo.set(key, true);
+                        return true;
+                    }
+                }
+                removeCandidate(candidate);
             }
             memo.set(key, false);
             return false;
         }
 
-        if (!canComplete(0, settings.count, settings.cap)) return null;
+        if (!canComplete(0, settings.quotas, settings.cap)) return null;
         const result = [];
         let start = 0;
-        let remaining = settings.count;
+        let remaining = settings.quotas.slice();
         let budget = settings.cap;
-        while (remaining > 0) {
-            const possibleIndexes = [];
-            for (let index = start; index <= eligible.length - remaining; index++) {
-                const card = eligible[index];
-                if (card.score <= budget && canComplete(index + 1, remaining - 1, budget - card.score)) {
-                    possibleIndexes.push(index);
-                }
+        while (remainingCount(remaining) > 0) {
+            const possibleChoices = [];
+            if (canComplete(start + 1, remaining, budget)) {
+                possibleChoices.push({ skip: true });
             }
-            const chosenIndex = possibleIndexes[Math.floor(Math.random() * possibleIndexes.length)];
-            const chosen = eligible[chosenIndex];
-            result.push(chosen);
-            start = chosenIndex + 1;
-            budget -= chosen.score;
-            remaining -= 1;
+            const candidate = eligible[start];
+            if (candidate.card.score <= budget && !conflicts(candidate)) {
+                addCandidate(candidate);
+                candidate.sourceIndexes.forEach(function (sourceIndex) {
+                    if (remaining[sourceIndex] <= 0) return;
+                    const nextRemaining = reduceQuota(remaining, sourceIndex);
+                    if (canComplete(start + 1, nextRemaining, budget - candidate.card.score)) {
+                        possibleChoices.push({
+                            candidate: candidate,
+                            sourceIndex: sourceIndex,
+                            remaining: nextRemaining
+                        });
+                    }
+                });
+                removeCandidate(candidate);
+            }
+            if (!possibleChoices.length) return null;
+            const chosen = possibleChoices[Math.floor(Math.random() * possibleChoices.length)];
+            if (chosen.skip) {
+                start += 1;
+                continue;
+            }
+            result.push({ card: chosen.candidate.card, sourceIndex: chosen.sourceIndex });
+            addCandidate(chosen.candidate);
+            remaining = chosen.remaining;
+            start += 1;
+            budget -= chosen.candidate.card.score;
         }
         return result;
     }
@@ -381,6 +527,8 @@
             settings = getDrawSettings();
             candidates = getDrawCandidates();
         } catch (error) {
+            drawResult = [];
+            elements.drawResult.hidden = true;
             setMessage(error.message, true);
             return;
         }
@@ -389,9 +537,11 @@
         for (let index = 0; index < settings.repeat; index++) {
             const result = findRandomCombination(candidates, settings);
             if (!result) {
-                const withinCap = candidates.filter(function (card) { return card.score <= settings.cap; }).length;
-                setMessage('第 ' + (index + 1) + ' 次抽選沒有符合條件的組合：候選牌組 ' + candidates.length + ' 副，其中 ' + withinCap
-                    + ' 副不超過 ' + settings.cap + ' 分；請調整抽選數量、分數上限、重複規則或總分精準匹配設定。', true);
+                const withinCap = candidates.filter(function (candidate) {
+                    return candidate.card.score <= settings.cap;
+                }).length;
+                setMessage('第 ' + (index + 1) + ' 組抽選沒有符合條件的組合：候選牌組 ' + candidates.length + ' 副，其中 ' + withinCap
+                    + ' 副不超過 ' + settings.cap + ' 分；請調整各來源抽選數量、分數上限、不重複限制或總分精準匹配設定。', true);
                 elements.drawResult.hidden = true;
                 drawResult = [];
                 return;
@@ -406,26 +556,25 @@
     }
 
     function renderDrawResult() {
+        const showSources = elements.sourceEnabled2.checked || elements.sourceEnabled3.checked;
         elements.resultDecks.innerHTML = drawResult.map(function (result, index) {
-            const decks = result.map(function (card) {
-                const sources = drawSourcesById.get(card.id) || [];
-                const sourceMarkup = sources.length
-                    ? '<small class="draw-result-sources">' + escapeHtml(sources.join('、')) + '</small>'
-                    : '';
+            const decks = result.map(function (entry) {
+                const card = entry.card;
+                const source = ['來源一', '來源二', '來源三'][entry.sourceIndex];
                 return '<article class="draw-result-item">'
                     + '<img src="' + escapeHtml(card.src) + '" alt="' + escapeHtml(cardLabel(card)) + '" crossorigin="anonymous">'
                     + '<span>' + escapeHtml(cardLabel(card)) + '</span>'
-                    + sourceMarkup
+                    + (showSources ? '<small class="draw-result-sources">' + escapeHtml(source) + '</small>' : '')
                     + '<strong>' + card.score + '分</strong></article>';
             }).join('');
-            const total = result.reduce(function (sum, card) { return sum + card.score; }, 0);
+            const total = result.reduce(function (sum, entry) { return sum + entry.card.score; }, 0);
             const totalMarkup = result.length > 1
-                ? '<p>抽選總分：<strong>' + total + '</strong></p>'
+                ? '<p>該組總分：<strong>' + total + '</strong></p>'
                 : '';
             const columns = Math.min(result.length, 3);
             const width = Math.max(160, 22 + columns * 100 + (columns - 1) * 8);
             return '<section class="draw-result-group" style="--result-columns:' + columns + ';--result-width:' + width + 'px" aria-labelledby="draw-result-title-' + (index + 1) + '">'
-                + '<div class="draw-result-heading"><h4 id="draw-result-title-' + (index + 1) + '">抽選結果' + (index + 1) + '</h4>'
+                + '<div class="draw-result-heading"><h4 id="draw-result-title-' + (index + 1) + '">第' + (index + 1) + '組</h4>'
                 + totalMarkup + '</div>'
                 + '<div class="draw-result-group-decks">' + decks + '</div></section>';
         }).join('');
@@ -617,19 +766,35 @@
         elements.panel = byId('selection-panel');
         elements.modeBar = byId('selection-mode-bar');
         elements.status = byId('selection-status');
-        elements.drawCountCustom = byId('draw-count-custom');
-        elements.scoreCapCustom = byId('score-cap-custom');
+        elements.drawCount = byId('draw-count');
+        elements.scoreCap = byId('score-cap');
         elements.drawRepeatCount = byId('draw-repeat-count');
-        elements.allowDuplicates = byId('allow-duplicate-decks');
+        elements.uniqueColors = byId('unique-colors');
+        elements.uniqueSeries = byId('unique-series');
+        elements.uniqueSeriesColors = byId('unique-series-colors');
         elements.exactScoreMatch = byId('exact-score-match');
-        elements.sourceUrl1 = byId('source-url-1');
         elements.sourceUrl2 = byId('source-url-2');
         elements.sourceUrl3 = byId('source-url-3');
-        elements.sourceUrls = [elements.sourceUrl1, elements.sourceUrl2, elements.sourceUrl3];
-        elements.sourceCounts = [byId('source-count-1'), byId('source-count-2'), byId('source-count-3')];
-        elements.useCurrentSelection = byId('source-current-selection');
-        elements.sameSource2 = byId('source-same-2');
-        elements.sameSource3 = byId('source-same-3');
+        elements.sourceCount2 = byId('source-count-2');
+        elements.sourceCount3 = byId('source-count-3');
+        elements.sourceEnabled2 = byId('source-enabled-2');
+        elements.sourceEnabled3 = byId('source-enabled-3');
+        elements.source2Inputs = byId('source-2-inputs');
+        elements.source3Inputs = byId('source-3-inputs');
+        elements.sourceQrFile2 = byId('source-qr-file-2');
+        elements.sourceQrFile3 = byId('source-qr-file-3');
+        elements.sourceDrawCount2 = byId('source-draw-count-2');
+        elements.sourceDrawCount3 = byId('source-draw-count-3');
+        elements.drawCountIncrement = byId('draw-count-increment');
+        elements.drawCountDecrement = byId('draw-count-decrement');
+        elements.scoreCapIncrement = byId('score-cap-increment');
+        elements.scoreCapDecrement = byId('score-cap-decrement');
+        elements.drawRepeatCountIncrement = byId('draw-repeat-count-increment');
+        elements.drawRepeatCountDecrement = byId('draw-repeat-count-decrement');
+        elements.source2CountIncrement = byId('source-2-count-increment');
+        elements.source2CountDecrement = byId('source-2-count-decrement');
+        elements.source3CountIncrement = byId('source-3-count-increment');
+        elements.source3CountDecrement = byId('source-3-count-decrement');
         elements.drawResult = byId('draw-result');
         elements.resultDecks = byId('draw-result-decks');
         elements.exportButton = byId('export-selection-btn');
@@ -637,6 +802,7 @@
 
     function applySelectionMode(mode) {
         selectionMode = mode === 'draw' ? 'draw' : 'view';
+        elements.modeBar.querySelector('input[name="selection-mode"][value="' + selectionMode + '"]').checked = true;
         elements.panel.hidden = selectionMode !== 'draw';
         if (elements.container) {
             elements.container.classList.toggle('selection-draw-mode', selectionMode === 'draw');
@@ -710,14 +876,18 @@
         byId('clear-draw-result-btn').addEventListener('click', clearDrawResult);
         elements.exportButton.addEventListener('click', exportSelectionImage);
 
-        elements.useCurrentSelection.addEventListener('change', updateSourceInputStates);
-        elements.sameSource2.addEventListener('change', updateSourceInputStates);
-        elements.sameSource3.addEventListener('change', updateSourceInputStates);
-        elements.sourceUrls.forEach(function (input, index) {
-            input.addEventListener('input', function () {
-                updateSourceCount(index + 1);
+        elements.sourceEnabled2.addEventListener('change', updateSourceInputStates);
+        elements.sourceEnabled3.addEventListener('change', updateSourceInputStates);
+        [2, 3].forEach(function (sourceNumber) {
+            elements['sourceUrl' + sourceNumber].addEventListener('input', function () {
+                updateSourceCount(sourceNumber);
             });
         });
+        bindNumberStepper(elements.drawCount, elements.drawCountIncrement, elements.drawCountDecrement);
+        bindNumberStepper(elements.scoreCap, elements.scoreCapIncrement, elements.scoreCapDecrement);
+        bindNumberStepper(elements.drawRepeatCount, elements.drawRepeatCountIncrement, elements.drawRepeatCountDecrement);
+        bindNumberStepper(elements.sourceDrawCount2, elements.source2CountIncrement, elements.source2CountDecrement);
+        bindNumberStepper(elements.sourceDrawCount3, elements.source3CountIncrement, elements.source3CountDecrement);
 
         elements.modeBar.addEventListener('change', function (event) {
             if (event.target.name !== 'selection-mode') return;
@@ -725,12 +895,8 @@
             setMessage(selectionMode === 'draw' ? '抽選模式：可選取牌組或使用分數列操作。' : '觀看模式：牌組連結可正常開啟。', false);
         });
 
-        document.querySelectorAll('input[name="draw-count"], input[name="score-cap"]').forEach(function (radio) {
-            radio.addEventListener('change', updateCustomInputs);
-        });
-        attachSourceFileInput(byId('source-qr-file-1'), elements.sourceUrl1, 1);
-        attachSourceFileInput(byId('source-qr-file-2'), elements.sourceUrl2, 2);
-        attachSourceFileInput(byId('source-qr-file-3'), elements.sourceUrl3, 3);
+        attachSourceFileInput(elements.sourceQrFile2, elements.sourceUrl2, 2);
+        attachSourceFileInput(elements.sourceQrFile3, elements.sourceUrl3, 3);
         updateSourceInputStates();
         applySelectionMode('view');
     }
@@ -738,7 +904,6 @@
     function bootstrap() {
         cacheElements();
         bindEvents();
-        updateCustomInputs();
         window.addEventListener('tierlist:ready', function (event) {
             try {
                 initializeCards(event.detail.cards);

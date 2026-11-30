@@ -21,6 +21,20 @@
     border-radius: 12px;
 }
 
+.tier-export-section {
+    display: flex;
+    justify-content: flex-end;
+    margin: 8px 0 0;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+}
+
+.selection-draw-mode .tier-export-section {
+    display: none;
+}
+
 .selection-mode-title {
     font-weight: 700;
 }
@@ -65,13 +79,15 @@
 
 .selection-actions {
     flex-wrap: wrap;
+    margin-top: 16px;
 }
 
 .selection-actions button,
 .randomizer-controls button,
 .randomizer-actions button,
 #clear-draw-result-btn,
-.remove-selected-deck {
+.remove-selected-deck,
+.number-stepper > button {
     padding: 7px 12px;
     color: #fff;
     font: inherit;
@@ -86,14 +102,20 @@
 .randomizer-controls button:hover,
 .randomizer-actions button:hover,
 #clear-draw-result-btn:hover,
-.remove-selected-deck:hover {
+.remove-selected-deck:hover,
+.number-stepper > button:hover:not(:disabled) {
     filter: brightness(0.96);
 }
 
 .selection-actions button:disabled,
-.randomizer-controls button:disabled {
+.randomizer-controls button:disabled,
+.number-stepper > button:disabled {
     cursor: wait;
     opacity: 0.6;
+}
+
+.number-stepper > button:disabled {
+    cursor: not-allowed;
 }
 
 .selection-card {
@@ -144,12 +166,14 @@
 
 .source-url-heading > label,
 .source-input > label,
+.source-draw-count > label,
 .randomizer-setting-title {
     font-weight: 700;
 }
 
 .source-input input[type="text"],
-.randomizer-controls input[type="number"] {
+.randomizer-controls input[type="number"],
+.source-input input[type="number"] {
     box-sizing: border-box;
     min-width: 0;
     padding: 8px;
@@ -171,6 +195,32 @@
 
 .randomizer-controls {
     flex-wrap: wrap;
+}
+
+.number-stepper {
+    display: inline-flex;
+    align-items: stretch;
+    gap: 4px;
+}
+
+.number-stepper input[type="number"] {
+    width: 76px;
+    appearance: textfield;
+}
+
+.number-stepper input[type="number"]::-webkit-inner-spin-button,
+.number-stepper input[type="number"]::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+}
+
+.number-stepper > button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 4px;
+    font-size: 0.9rem;
+    line-height: 1;
+    border-radius: 4px;
 }
 
 .randomizer-setting {
@@ -265,14 +315,21 @@
     border-top: 1px solid var(--panel-border);
 }
 
-.source-settings > h3,
-.source-settings > p {
+.source-settings-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
     flex: 0 0 100%;
 }
 
-.source-settings > h3 {
+.source-settings-heading > h3 {
     margin: 0;
     color: var(--text-main);
+}
+
+.source-settings > p {
+    flex: 0 0 100%;
 }
 
 .source-settings > p {
@@ -281,7 +338,7 @@
 
 .source-input {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1 1 260px;
     min-width: 0;
     gap: 7px 10px;
@@ -290,6 +347,19 @@
     background: #fff;
     border: 1px solid var(--panel-border);
     border-radius: 9px;
+}
+
+#source-2-inputs {
+    background-color: #f0f5ef;
+}
+
+#source-3-inputs {
+    background-color: #f5f1f7;
+}
+
+.source-input > h4 {
+    margin: 0;
+    color: var(--accent-1);
 }
 
 .source-url-heading,
@@ -320,6 +390,7 @@
 }
 
 .source-input input[type="file"] {
+    min-width: 0;
     max-width: 100%;
 }
 
@@ -327,8 +398,17 @@
     grid-column: 1 / -1;
 }
 
-.source-input input:disabled {
-    opacity: 0.55;
+.source-draw-count {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    grid-column: 1 / -1;
+    gap: 8px;
+}
+
+.source-input[hidden] {
+    display: none;
 }
 
 .draw-result {
