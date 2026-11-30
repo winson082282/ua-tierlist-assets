@@ -810,17 +810,14 @@
         button.textContent = '匯出中...';
         document.body.appendChild(exportNode);
         try {
-            if (!window.html2canvas) throw new Error('圖片匯出元件尚未載入。');
             await Promise.all(Array.from(exportNode.querySelectorAll('img')).map(waitForOutputImage));
-            const canvas = await window.html2canvas(exportNode, {
-                useCORS: true,
-                backgroundColor: '#faf6f0',
-                scale: 2
+            if (!window.TierListImageExport || typeof window.TierListImageExport.exportElementToPng !== 'function') {
+                throw new Error('圖片匯出元件尚未載入。');
+            }
+            await window.TierListImageExport.exportElementToPng(exportNode, {
+                filename: 'ua-deck-selection-images.png',
+                backgroundColor: '#faf6f0'
             });
-            const link = document.createElement('a');
-            link.download = 'ua-deck-selection-images.png';
-            link.href = canvas.toDataURL('image/png');
-            link.click();
             setMessage('已選牌組圖片已匯出。', false);
         } catch (error) {
             console.error('牌組結果圖片匯出失敗：', error);

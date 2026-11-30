@@ -793,21 +793,16 @@ async function exportTierListImage() {
         });
         btn.textContent = '匯出中...';
 
-        const canvas = await html2canvas(target, {
-            useCORS: true,
-            backgroundColor: '#faf6f0',
-            scale: 2
-        });
-
-        const link = document.createElement('a');
         const pad = n => String(n).padStart(2, '0');
         const now = new Date();
         const timestamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '_' + pad(now.getHours()) + pad(now.getMinutes());
-        link.download = `水鬼遠征隊_特殊賽分數表_${timestamp}.png`;
-        link.href = canvas.toDataURL('image/png');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        if (!window.TierListImageExport || typeof window.TierListImageExport.exportElementToPng !== 'function') {
+            throw new Error('圖片匯出元件尚未載入。');
+        }
+        await window.TierListImageExport.exportElementToPng(target, {
+            filename: `水鬼遠征隊_特殊賽分數表_${timestamp}.png`,
+            backgroundColor: '#faf6f0'
+        });
     } catch (err) {
         console.error('匯出圖片失敗：', err);
         alert('匯出圖片失敗，請稍後再試。');
