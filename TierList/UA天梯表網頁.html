@@ -177,9 +177,14 @@
             <button type="button" id="export-selection-btn">匯出選取牌組圖片</button>
           </div>
           <div class="source-statistics" aria-live="polite">
-            <div id="source-count-1" class="source-count">牌組數：0副。</div>
-            <div id="source-colors-1" class="source-breakdown"></div>
-            <div id="source-scores-1" class="source-breakdown"></div>
+            <div class="source-count-heading">
+              <div id="source-count-1" class="source-count">牌組數：0副。</div>
+              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-1" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開來源一統計表</span></button>
+            </div>
+            <table id="source-breakdown-1" class="source-breakdown" aria-label="來源一分數與顏色統計" hidden>
+              <thead><tr><th scope="col">分數</th><th scope="col">黃</th><th scope="col">藍</th><th scope="col">紫</th><th scope="col">綠</th><th scope="col">紅</th></tr></thead>
+              <tbody></tbody>
+            </table>
             <div id="source-statistics-warning-1" class="source-statistics-warning"></div>
           </div>
         </div>
@@ -198,9 +203,14 @@
           <label class="source-file-label" for="source-qr-file-2">讀取 QR 圖片</label>
           <input id="source-qr-file-2" type="file" accept="image/*">
           <div class="source-statistics" aria-live="polite">
-            <div id="source-count-2" class="source-count"></div>
-            <div id="source-colors-2" class="source-breakdown"></div>
-            <div id="source-scores-2" class="source-breakdown"></div>
+            <div class="source-count-heading">
+              <div id="source-count-2" class="source-count"></div>
+              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-2" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開來源二統計表</span></button>
+            </div>
+            <table id="source-breakdown-2" class="source-breakdown" aria-label="來源二分數與顏色統計" hidden>
+              <thead><tr><th scope="col">分數</th><th scope="col">黃</th><th scope="col">藍</th><th scope="col">紫</th><th scope="col">綠</th><th scope="col">紅</th></tr></thead>
+              <tbody></tbody>
+            </table>
             <div id="source-statistics-warning-2" class="source-statistics-warning"></div>
           </div>
         </div>
@@ -219,9 +229,14 @@
           <label class="source-file-label" for="source-qr-file-3">讀取 QR 圖片</label>
           <input id="source-qr-file-3" type="file" accept="image/*">
           <div class="source-statistics" aria-live="polite">
-            <div id="source-count-3" class="source-count"></div>
-            <div id="source-colors-3" class="source-breakdown"></div>
-            <div id="source-scores-3" class="source-breakdown"></div>
+            <div class="source-count-heading">
+              <div id="source-count-3" class="source-count"></div>
+              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-3" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開來源三統計表</span></button>
+            </div>
+            <table id="source-breakdown-3" class="source-breakdown" aria-label="來源三分數與顏色統計" hidden>
+              <thead><tr><th scope="col">分數</th><th scope="col">黃</th><th scope="col">藍</th><th scope="col">紫</th><th scope="col">綠</th><th scope="col">紅</th></tr></thead>
+              <tbody></tbody>
+            </table>
             <div id="source-statistics-warning-3" class="source-statistics-warning"></div>
           </div>
         </div>

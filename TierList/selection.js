@@ -161,31 +161,44 @@
     function renderSourceBreakdown(sourceNumber, cards, missingCount) {
         const colorLabels = ['黃', '藍', '紫', '綠', '紅'];
         const scores = Array.from({ length: 11 }, function (_, index) { return 10 - index; });
-        const colorCounts = new Map(colorLabels.map(function (color) { return [color, 0]; }));
-        const scoreCounts = new Map(scores.map(function (score) { return [score, 0]; }));
+        const counts = new Map(scores.map(function (score) {
+            return [score, new Map(colorLabels.map(function (color) { return [color, 0]; }))];
+        }));
         let unknownColors = 0;
         let unknownScores = 0;
 
         cards.forEach(function (card) {
-            if (colorCounts.has(card.color)) colorCounts.set(card.color, colorCounts.get(card.color) + 1);
-            else unknownColors++;
-            if (scoreCounts.has(card.score)) scoreCounts.set(card.score, scoreCounts.get(card.score) + 1);
-            else unknownScores++;
+            const validColor = colorLabels.includes(card.color);
+            const scoreCounts = counts.get(card.score);
+            if (!validColor) unknownColors++;
+            if (!scoreCounts) unknownScores++;
+            if (validColor && scoreCounts) scoreCounts.set(card.color, scoreCounts.get(card.color) + 1);
         });
 
-        function renderItems(element, labels, counts, suffix) {
-            element.replaceChildren();
-            const present = labels.filter(function (label) { return counts.get(label) > 0; });
-            present.forEach(function (label, index) {
-                const item = document.createElement('span');
-                item.textContent = label + suffix + '：' + counts.get(label) + '副'
-                    + (index === present.length - 1 ? '。' : '、');
-                element.appendChild(item);
-            });
-        }
+        const table = elements['sourceBreakdown' + sourceNumber];
+        const body = table.tBodies[0];
+        const rows = document.createDocumentFragment();
+        let rowCount = 0;
+        scores.forEach(function (score) {
+            const scoreCounts = counts.get(score);
+            if (!colorLabels.some(function (color) { return scoreCounts.get(color) > 0; })) return;
 
-        renderItems(elements['sourceColors' + sourceNumber], colorLabels, colorCounts, '色');
-        renderItems(elements['sourceScores' + sourceNumber], scores, scoreCounts, '分');
+            const row = document.createElement('tr');
+            const heading = document.createElement('th');
+            heading.scope = 'row';
+            heading.textContent = score + '分';
+            row.appendChild(heading);
+            colorLabels.forEach(function (color) {
+                const cell = document.createElement('td');
+                const count = scoreCounts.get(color);
+                cell.textContent = count ? String(count) : '';
+                row.appendChild(cell);
+            });
+            rows.appendChild(row);
+            rowCount++;
+        });
+        body.replaceChildren(rows);
+        table.hidden = rowCount === 0;
         const warnings = [];
         if (missingCount) warnings.push('未辨識 ' + missingCount + ' 副牌組，未列入顏色與分數統計。');
         if (unknownColors) warnings.push(unknownColors + ' 副牌組的顏色無法統計。');
@@ -831,8 +844,7 @@
         elements.sourceUrl3 = byId('source-url-3');
         [1, 2, 3].forEach(function (sourceNumber) {
             elements['sourceCount' + sourceNumber] = byId('source-count-' + sourceNumber);
-            elements['sourceColors' + sourceNumber] = byId('source-colors-' + sourceNumber);
-            elements['sourceScores' + sourceNumber] = byId('source-scores-' + sourceNumber);
+            elements['sourceBreakdown' + sourceNumber] = byId('source-breakdown-' + sourceNumber);
             elements['sourceStatisticsWarning' + sourceNumber] = byId('source-statistics-warning-' + sourceNumber);
         });
         elements.sourceEnabled2 = byId('source-enabled-2');
@@ -933,6 +945,16 @@
         byId('draw-decks-btn').addEventListener('click', drawDecks);
         byId('clear-draw-result-btn').addEventListener('click', clearDrawResult);
         elements.exportButton.addEventListener('click', exportSelectionImage);
+
+        [1, 2, 3].forEach(function (sourceNumber) {
+            const table = elements['sourceBreakdown' + sourceNumber];
+            const button = document.querySelector('.source-breakdown-toggle[aria-controls="source-breakdown-' + sourceNumber + '"]');
+            button.addEventListener('click', function () {
+                const collapsed = table.classList.toggle('is-collapsed');
+                button.setAttribute('aria-expanded', String(!collapsed));
+                button.querySelector('.source-breakdown-toggle-label').textContent = collapsed ? '列表展開' : '列表收合';
+            });
+        });
 
         elements.sourceEnabled2.addEventListener('change', updateSourceInputStates);
         elements.sourceEnabled3.addEventListener('change', updateSourceInputStates);

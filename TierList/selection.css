@@ -87,6 +87,7 @@
 .randomizer-actions button,
 #clear-draw-result-btn,
 .remove-selected-deck,
+.source-breakdown-toggle,
 .number-stepper > button {
     padding: 7px 12px;
     color: #fff;
@@ -103,6 +104,7 @@
 .randomizer-actions button:hover,
 #clear-draw-result-btn:hover,
 .remove-selected-deck:hover,
+.source-breakdown-toggle:hover,
 .number-stepper > button:hover:not(:disabled) {
     filter: brightness(0.96);
 }
@@ -425,21 +427,68 @@
     border-top: 1px solid var(--panel-border);
 }
 
+.source-count-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .source-count {
     color: var(--text-main);
     font-size: 0.92rem;
     font-weight: 700;
 }
 
-.source-breakdown {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 0.2em;
-    min-width: 0;
-    padding: 2px 0;
+.source-breakdown-toggle {
+    color: var(--text-main);
+    background: rgba(212, 165, 116, 0.15);
+    border-color: var(--panel-border);
 }
 
-.source-breakdown:empty,
+.source-breakdown {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    text-align: center;
+}
+
+.source-breakdown.is-collapsed {
+    display: none;
+}
+
+.source-breakdown th,
+.source-breakdown td {
+    padding: 2px;
+    border: 1px solid var(--panel-border);
+}
+
+.source-breakdown th {
+    color: var(--text-main);
+    font-weight: 700;
+}
+
+.source-breakdown tr > :nth-child(2) {
+    color: var(--color-yellow-text);
+}
+
+.source-breakdown tr > :nth-child(3) {
+    color: var(--color-blue-text);
+}
+
+.source-breakdown tr > :nth-child(4) {
+    color: var(--color-purple-text);
+}
+
+.source-breakdown tr > :nth-child(5) {
+    color: var(--color-green-text);
+}
+
+.source-breakdown tr > :nth-child(6) {
+    color: var(--color-red-text);
+}
+
+.source-count-heading:has(.source-count:empty),
+.source-count-heading:has(+ .source-breakdown[hidden]) .source-breakdown-toggle,
 .source-statistics-warning:empty,
 .source-count:empty {
     display: none;
