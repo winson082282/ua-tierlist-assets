@@ -8,6 +8,12 @@
     box-shadow: var(--panel-shadow);
 }
 
+/* 避免 Blogger 佈景主題覆蓋 hidden 屬性的隱藏效果。 */
+#selection-panel[hidden],
+#selection-panel [hidden] {
+    display: none !important;
+}
+
 .selection-mode-bar {
     display: flex;
     align-items: center;

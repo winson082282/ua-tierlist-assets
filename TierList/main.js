@@ -281,16 +281,23 @@ function setupFilterSectionToggle() {
     });
 }
 
-function setLoadingText(text, isFinished = false) {
-    const decodedText = String(text || '')
+// Blogger 可能將內嵌腳本中的文字轉為 HTML 實體；顯示時統一還原。
+function decodeDisplayText(text) {
+    return String(text == null ? '' : text)
         .replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z][\da-z]+));/gi, function (entity, decimal, hexadecimal, named) {
-            if (decimal) return String.fromCodePoint(Number(decimal));
-            if (hexadecimal) return String.fromCodePoint(parseInt(hexadecimal, 16));
+            if (decimal || hexadecimal) {
+                const codePoint = decimal ? Number(decimal) : parseInt(hexadecimal, 16);
+                return codePoint <= 0x10FFFF ? String.fromCodePoint(codePoint) : entity;
+            }
 
             const decoder = document.createElement('textarea');
             decoder.innerHTML = entity;
             return decoder.value;
         });
+}
+
+function setLoadingText(text, isFinished = false) {
+    const decodedText = decodeDisplayText(text);
     const displayValue = decodedText.trim() ? '' : 'none';
     const loadingEl = document.getElementById('card-loading');
     const loadingRowEl = document.querySelector('.loading-row');

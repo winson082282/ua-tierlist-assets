@@ -24,7 +24,7 @@
     }
 
     function setMessage(message, isError) {
-        elements.status.textContent = message || '';
+        elements.status.textContent = decodeDisplayText(message);
         elements.status.classList.toggle('is-error', !!isError);
     }
 
@@ -41,7 +41,7 @@
     function renderSelectedDecks() {
         updateCardSelectionState();
         const cards = currentSelectedCards();
-        elements.sourceCount1.textContent = '牌組數：' + cards.length + '副。';
+        elements.sourceCount1.textContent = decodeDisplayText('牌組數：' + cards.length + '副。');
         renderSourceBreakdown(1, cards, 0);
     }
 
@@ -203,7 +203,7 @@
         if (missingCount) warnings.push('未辨識 ' + missingCount + ' 副牌組，未列入顏色與分數統計。');
         if (unknownColors) warnings.push(unknownColors + ' 副牌組的顏色無法統計。');
         if (unknownScores) warnings.push(unknownScores + ' 副牌組的分數不在 0–10 分範圍內。');
-        elements['sourceStatisticsWarning' + sourceNumber].textContent = warnings.join(' ');
+        elements['sourceStatisticsWarning' + sourceNumber].textContent = decodeDisplayText(warnings.join(' '));
     }
 
     function updateSourceCount(sourceNumber, uploadedFilePending) {
@@ -211,7 +211,7 @@
         const countLabel = elements['sourceCount' + sourceNumber];
         const value = input.value.trim();
         if (!value) {
-            countLabel.textContent = uploadedFilePending ? '牌組數：無法統計' : '';
+            countLabel.textContent = decodeDisplayText(uploadedFilePending ? '牌組數：無法統計' : '');
             countLabel.classList.toggle('is-error', !!uploadedFilePending);
             renderSourceBreakdown(sourceNumber, [], 0);
             return;
@@ -221,17 +221,17 @@
         try {
             ids = parseDeckIdsFromUrl(value);
         } catch (error) {
-            countLabel.textContent = '牌組數：無法統計';
+            countLabel.textContent = decodeDisplayText('牌組數：無法統計');
             countLabel.classList.add('is-error');
             renderSourceBreakdown(sourceNumber, [], 0);
             return;
         }
 
-        countLabel.textContent = '牌組數：' + ids.length + '副。';
+        countLabel.textContent = decodeDisplayText('牌組數：' + ids.length + '副。');
         countLabel.classList.remove('is-error');
         if (!cardsReady) {
             renderSourceBreakdown(sourceNumber, [], 0);
-            elements['sourceStatisticsWarning' + sourceNumber].textContent = '牌組資料尚未載入，暫無法統計顏色與分數。';
+            elements['sourceStatisticsWarning' + sourceNumber].textContent = decodeDisplayText('牌組資料尚未載入，暫無法統計顏色與分數。');
             return;
         }
         const resolved = resolveDeckIds(ids);
