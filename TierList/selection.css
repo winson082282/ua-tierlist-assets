@@ -116,6 +116,7 @@
 }
 
 .selection-actions button,
+.source-qr-button,
 .randomizer-controls button,
 .randomizer-actions button,
 #clear-draw-result-btn,
@@ -133,6 +134,7 @@
 }
 
 .selection-actions button:hover,
+.source-qr-button:hover,
 .randomizer-controls button:hover,
 .randomizer-actions button:hover,
 #clear-draw-result-btn:hover,
@@ -143,6 +145,7 @@
 }
 
 .selection-actions button:disabled,
+.source-qr-button:disabled,
 .randomizer-controls button:disabled,
 .number-stepper > button:disabled {
     cursor: wait;
@@ -432,7 +435,8 @@
     gap: 8px;
 }
 
-.source-input .selection-actions button {
+.source-input .selection-actions button,
+.source-input .source-qr-button {
     min-width: 0;
     min-height: 44px;
     line-height: 1.35;
@@ -544,20 +548,6 @@
 .source-count.is-error,
 .source-statistics-warning {
     color: #b03d33;
-}
-
-.source-file-label {
-    align-self: center;
-    color: var(--accent-1);
-    font-size: 0.88rem;
-}
-
-.source-input input[type="file"] {
-    box-sizing: border-box;
-    min-width: 0;
-    max-width: 100%;
-    width: 100%;
-    font: inherit;
 }
 
 .source-input .selection-check {
@@ -852,6 +842,12 @@
     background: #fff;
     border-radius: 8px;
     display: block;
+}
+
+.export-header-qr img,
+.export-header-qr canvas {
+    width: 120px;
+    height: 120px;
 }
 
 .export-header-date {

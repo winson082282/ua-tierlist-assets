@@ -55,8 +55,8 @@
             // eslint-disable-next-line no-new
             new window.QRCode(qrContainer, {
                 text: qrText,
-                width: 120,
-                height: 120,
+                width: 512,
+                height: 512,
                 correctLevel: window.QRCode.CorrectLevel.M
             });
         } catch (error) {

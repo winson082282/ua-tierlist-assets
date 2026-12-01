@@ -146,11 +146,11 @@
             <span>同系列顏色不重複</span>
           </label>
           <span id="unique-series-colors-description" class="visually-hidden">同一組若有相同系列，該系列下的牌組不能有相同顏色。</span>
-          <label class="selection-check" title="開啟後，系統會從牌池中篩選出總分剛好等於上限的組合。例如上限為 10 分且每組 3 副時，只會抽出總和為 10 分的結果，如 3+3+4 或 1+4+5。">
-            <input id="exact-score-match" type="checkbox" aria-describedby="exact-score-match-description">
-            <span>總分精準匹配</span>
+          <label class="selection-check" title="勾選後，抽選多副時總分必須剛好等於上限；單副抽選不受總分上限影響。">
+            <input id="exact-score-match" type="checkbox" aria-describedby="exact-score-match-description" checked>
+            <span>必定符合總分上限(限多副)</span>
           </label>
-          <span id="exact-score-match-description" class="visually-hidden">開啟後，系統會從牌池中篩選出總分剛好等於上限的組合。例如上限為 10 分且每組 3 副時，只會抽出總和為 10 分的結果，如 3+3+4 或 1+4+5。</span>
+          <span id="exact-score-match-description" class="visually-hidden">勾選後，抽選多副時總分必須剛好等於上限；單副抽選不受總分上限影響。</span>
           <button type="button" id="draw-decks-btn">開始抽選</button>
         </div>
       </div>
@@ -208,8 +208,8 @@
           </div>
           <div class="source-url-heading"><label for="source-url-2">網址</label></div>
           <input id="source-url-2" type="text" placeholder="貼上分享網址" aria-label="來源二網址">
-          <label class="source-file-label" for="source-qr-file-2">讀取 QR 圖片</label>
-          <input id="source-qr-file-2" type="file" accept="image/*">
+          <button type="button" id="source-qr-button-2" class="source-qr-button">上傳QR code圖片</button>
+          <input id="source-qr-file-2" type="file" accept="image/*" hidden>
           <div class="source-statistics" aria-live="polite">
             <div class="source-count-heading">
               <div id="source-count-2" class="source-count"></div>
@@ -234,8 +234,8 @@
           </div>
           <div class="source-url-heading"><label for="source-url-3">網址</label></div>
           <input id="source-url-3" type="text" placeholder="貼上分享網址" aria-label="來源三網址">
-          <label class="source-file-label" for="source-qr-file-3">讀取 QR 圖片</label>
-          <input id="source-qr-file-3" type="file" accept="image/*">
+          <button type="button" id="source-qr-button-3" class="source-qr-button">上傳QR code圖片</button>
+          <input id="source-qr-file-3" type="file" accept="image/*" hidden>
           <div class="source-statistics" aria-live="polite">
             <div class="source-count-heading">
               <div id="source-count-3" class="source-count"></div>

@@ -273,6 +273,7 @@
                 section: elements.source2Inputs,
                 controls: [
                     elements.sourceUrl2,
+                    elements.sourceQrButton2,
                     elements.sourceQrFile2,
                     elements.sourceDrawCount2,
                     elements.source2CountIncrement,
@@ -284,6 +285,7 @@
                 section: elements.source3Inputs,
                 controls: [
                     elements.sourceUrl3,
+                    elements.sourceQrButton3,
                     elements.sourceQrFile3,
                     elements.sourceDrawCount3,
                     elements.source3CountIncrement,
@@ -411,8 +413,13 @@
     }
 
     function findRandomCombination(candidates, settings) {
+        const scoreCapEnabled = settings.totalCount > 1;
+        const exactScoreMatch = scoreCapEnabled && settings.exactScoreMatch;
+        const budgetLimit = scoreCapEnabled ? settings.cap : Infinity;
         const eligible = shuffled(candidates.filter(function (candidate) {
-            return Number.isInteger(candidate.card.score) && candidate.card.score >= 0 && candidate.card.score <= settings.cap;
+            return Number.isInteger(candidate.card.score)
+                && candidate.card.score >= 0
+                && (!scoreCapEnabled || candidate.card.score <= settings.cap);
         }));
         if (!eligible.length) return null;
 
@@ -488,7 +495,7 @@
             const minimum = scores.slice(0, count).reduce(function (sum, score) { return sum + score; }, 0);
             if (minimum > budget) return false;
             const maximum = scores.slice(-count).reduce(function (sum, score) { return sum + score; }, 0);
-            if (!settings.exactScoreMatch) return true;
+            if (!exactScoreMatch) return true;
             if (maximum < budget) return false;
 
             // Every sum of count scores differs from count * base by a multiple of this GCD.
@@ -506,7 +513,7 @@
         }
 
         function canComplete(start, remaining, budget) {
-            if (remainingCount(remaining) === 0) return !settings.exactScoreMatch || budget === 0;
+            if (remainingCount(remaining) === 0) return !exactScoreMatch || budget === 0;
             if (eligible.length - start < remainingCount(remaining) || budget < 0) return false;
             if (settings.uniqueColors && remainingCount(remaining) > 5 - colors.size) return false;
             const key = JSON.stringify([
@@ -540,11 +547,11 @@
             return false;
         }
 
-        if (!canComplete(0, settings.quotas, settings.cap)) return null;
+        if (!canComplete(0, settings.quotas, budgetLimit)) return null;
         const result = [];
         let start = 0;
         let remaining = settings.quotas.slice();
-        let budget = settings.cap;
+        let budget = budgetLimit;
         while (remainingCount(remaining) > 0) {
             const possibleChoices = [];
             if (canComplete(start + 1, remaining, budget)) {
@@ -598,11 +605,17 @@
         for (let index = 0; index < settings.repeat; index++) {
             const result = findRandomCombination(candidates, settings);
             if (!result) {
-                const withinCap = candidates.filter(function (candidate) {
-                    return candidate.card.score <= settings.cap;
-                }).length;
-                setMessage('第 ' + (index + 1) + ' 組抽選沒有符合條件的組合：候選牌組 ' + candidates.length + ' 副，其中 ' + withinCap
-                    + ' 副不超過 ' + settings.cap + ' 分；請調整各來源抽選數量、分數上限、不重複限制或總分精準匹配設定。', true);
+                const withinCap = settings.totalCount > 1
+                    ? candidates.filter(function (candidate) {
+                        return candidate.card.score <= settings.cap;
+                    }).length
+                    : 0;
+                const capSummary = settings.totalCount > 1
+                    ? '，其中 ' + withinCap + ' 副不超過 ' + settings.cap + ' 分'
+                    : '';
+                const scoreSettings = settings.totalCount > 1 ? '、分數上限或總分精準匹配設定' : '';
+                setMessage('第 ' + (index + 1) + ' 組抽選沒有符合條件的組合：候選牌組 ' + candidates.length + ' 副'
+                    + capSummary + '；請調整各來源抽選數量、不重複限制' + scoreSettings + '。', true);
                 elements.drawResult.hidden = true;
                 drawResult = [];
                 return;
@@ -674,14 +687,23 @@
             }
 
             const source = bitmap || image;
-            canvas.width = source.width;
-            canvas.height = source.height;
-            const context = canvas.getContext('2d', { willReadFrequently: true });
-            context.drawImage(source, 0, 0);
-            const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-            const decoded = window.jsQR(imageData.data, imageData.width, imageData.height, {
-                inversionAttempts: 'attemptBoth'
-            });
+            function scan(width, height) {
+                canvas.width = width;
+                canvas.height = height;
+                const context = canvas.getContext('2d', { willReadFrequently: true });
+                context.drawImage(source, 0, 0);
+                const imageData = context.getImageData(0, 0, width, height);
+                return window.jsQR(imageData.data, width, height, {
+                    inversionAttempts: 'attemptBoth'
+                });
+            }
+
+            const width = Math.min(source.width, 512);
+            const height = Math.min(source.height, 512);
+            let decoded = scan(width, height);
+            if ((!decoded || !decoded.data) && (width !== source.width || height !== source.height)) {
+                decoded = scan(source.width, source.height);
+            }
             if (!decoded || !decoded.data) throw new Error('圖片中找不到可讀取的 QR Code。');
             parseDeckIdsFromUrl(decoded.data);
             return decoded.data;
@@ -691,7 +713,8 @@
         }
     }
 
-    function attachSourceFileInput(input, urlInput, sourceNumber) {
+    function attachSourceFileInput(button, input, urlInput, sourceNumber) {
+        button.addEventListener('click', function () { input.click(); });
         input.addEventListener('change', async function () {
             const file = input.files && input.files[0];
             if (!file) return;
@@ -904,6 +927,8 @@
         elements.sourceEnabled3 = byId('source-enabled-3');
         elements.source2Inputs = byId('source-2-inputs');
         elements.source3Inputs = byId('source-3-inputs');
+        elements.sourceQrButton2 = byId('source-qr-button-2');
+        elements.sourceQrButton3 = byId('source-qr-button-3');
         elements.sourceQrFile2 = byId('source-qr-file-2');
         elements.sourceQrFile3 = byId('source-qr-file-3');
         elements.sourceDrawCount2 = byId('source-draw-count-2');
@@ -1036,8 +1061,8 @@
             setMessage(selectionMode === 'draw' ? '抽選模式：可選取牌組或使用分數列操作。' : '觀看模式：牌組連結可正常開啟。', false);
         });
 
-        attachSourceFileInput(elements.sourceQrFile2, elements.sourceUrl2, 2);
-        attachSourceFileInput(elements.sourceQrFile3, elements.sourceUrl3, 3);
+        attachSourceFileInput(elements.sourceQrButton2, elements.sourceQrFile2, elements.sourceUrl2, 2);
+        attachSourceFileInput(elements.sourceQrButton3, elements.sourceQrFile3, elements.sourceUrl3, 3);
         updateSourceInputStates();
         applySelectionMode('view');
     }

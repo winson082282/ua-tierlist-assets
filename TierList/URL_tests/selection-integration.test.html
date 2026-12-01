@@ -42,6 +42,9 @@
         const seriesData = await w.loadSeriesFilterOptions();
         const codec = w.SelectionCodec.create(seriesData.indexes);
         const baseUrl = w.location.href.split('?')[0];
+        const base = d.createElement('base');
+        base.href = baseUrl;
+        d.head.prepend(base);
         let copied = '';
         Object.defineProperty(w.navigator, 'clipboard', {
             configurable: true,
@@ -94,27 +97,99 @@
             detail: { cards: cards, seriesIndexes: seriesData.indexes }
         }));
 
-        for (const count of [1, 100]) {
+        for (const sourceNumber of [2, 3]) {
+            const button = d.getElementById('source-qr-button-' + sourceNumber);
+            const fileInput = d.getElementById('source-qr-file-' + sourceNumber);
+            assert(button.disabled && fileInput.hidden, 'QR controls initially disabled and file input hidden ' + sourceNumber);
+            d.getElementById('source-enabled-' + sourceNumber).click();
+            assert(!button.disabled && !fileInput.disabled, 'QR controls enabled ' + sourceNumber);
+            let opened = false;
+            const originalClick = fileInput.click;
+            fileInput.click = function () { opened = true; };
+            button.click();
+            fileInput.click = originalClick;
+            assert(opened, 'QR button opens file input ' + sourceNumber);
+        }
+
+        for (const [count, sourceNumber] of [[1, 2], [100, 3], [cards.length, 2], [cards.length, 2]]) {
             const qrUrl = new URL(baseUrl);
             qrUrl.searchParams.set('select', codec.encode(cards.slice(0, count).map(function (card) { return card.id; })));
-            const qrNode = d.createElement('div');
-            d.body.appendChild(qrNode);
-            new w.QRCode(qrNode, { text: qrUrl.href, width: 512, height: 512 });
-            const qrCanvas = qrNode.querySelector('canvas');
-            const qrBlob = await new Promise(function (resolve) { qrCanvas.toBlob(resolve, 'image/png'); });
+            const header = w.TierListImageExport.buildExportHeader({ title: '測試', qrText: qrUrl.href });
+            d.body.appendChild(header);
+            await w.TierListImageExport.waitForImagesReady(header);
+            const exportCanvas = await w.html2canvas(header, { scale: 2 });
+            const qrBlob = await new Promise(function (resolve) { exportCanvas.toBlob(resolve, 'image/png'); });
             const qrFile = new w.File([qrBlob], 'selection.png', { type: 'image/png' });
             const transfer = new w.DataTransfer();
             transfer.items.add(qrFile);
-            const fileInput = d.getElementById('source-qr-file-2');
+            const fileInput = d.getElementById('source-qr-file-' + sourceNumber);
             fileInput.files = transfer.files;
             fileInput.dispatchEvent(new w.Event('change', { bubbles: true }));
             await waitFor(function () {
-                return d.getElementById('selection-status').textContent.includes('QR Code 讀取');
+                return d.getElementById('selection-status').textContent.includes('來源' + sourceNumber + ' QR Code 讀取');
             }, 'QR decode ' + count);
             assert(d.getElementById('selection-status').textContent.includes('讀取完成'), 'QR source decoding ' + count);
-            assert(d.getElementById('source-count-2').textContent.includes(count + '副'), 'QR source count ' + count);
-            qrNode.remove();
+            assert(d.getElementById('source-url-' + sourceNumber).value === qrUrl.href, 'QR source URL ' + count);
+            assert(d.getElementById('source-count-' + sourceNumber).textContent.includes(count + '副'), 'QR source count ' + count);
+            assert(fileInput.value === '', 'QR file input reset ' + count);
+            header.remove();
         }
+
+        for (const [sourceNumber, x, y, hasDistractors] of [[2, 80, 80, true], [3, 600, 600, false]]) {
+            const qrUrl = new URL(baseUrl);
+            qrUrl.searchParams.set('select', codec.encode(cards.slice(0, sourceNumber).map(function (card) { return card.id; })));
+            const qrNode = d.createElement('div');
+            new w.QRCode(qrNode, { text: qrUrl.href, width: 512, height: 512 });
+            const largeCanvas = d.createElement('canvas');
+            largeCanvas.width = 1200;
+            largeCanvas.height = 2000;
+            const context = largeCanvas.getContext('2d');
+            context.fillStyle = '#fff';
+            context.fillRect(0, 0, largeCanvas.width, largeCanvas.height);
+            context.drawImage(qrNode.querySelector('canvas'), x, y, 240, 240);
+            if (hasDistractors) {
+                for (let i = 0; i < 10; i++) {
+                    const left = 520 + (i % 8) * 80;
+                    const top = 30 + Math.floor(i / 8) * 50;
+                    context.fillStyle = '#000';
+                    context.fillRect(left, top, 35, 35);
+                    context.fillStyle = '#fff';
+                    context.fillRect(left + 5, top + 5, 25, 25);
+                    context.fillStyle = '#000';
+                    context.fillRect(left + 10, top + 10, 15, 15);
+                }
+            }
+            const blob = await new Promise(function (resolve) { largeCanvas.toBlob(resolve, 'image/png'); });
+            const transfer = new w.DataTransfer();
+            transfer.items.add(new w.File([blob], 'large.png', { type: 'image/png' }));
+            const input = d.getElementById('source-qr-file-' + sourceNumber);
+            input.files = transfer.files;
+            input.dispatchEvent(new w.Event('change', { bubbles: true }));
+            await waitFor(function () {
+                return d.getElementById('selection-status').textContent.includes('來源' + sourceNumber + ' QR Code 讀取');
+            }, 'large QR image ' + sourceNumber);
+            assert(d.getElementById('selection-status').textContent.includes('讀取完成'), 'Large QR decoding ' + sourceNumber);
+            assert(d.getElementById('source-url-' + sourceNumber).value === qrUrl.href, 'Large QR URL ' + sourceNumber);
+        }
+
+        const blankCanvas = d.createElement('canvas');
+        blankCanvas.width = blankCanvas.height = 600;
+        const blankBlob = await new Promise(function (resolve) { blankCanvas.toBlob(resolve, 'image/png'); });
+        const blankTransfer = new w.DataTransfer();
+        blankTransfer.items.add(new w.File([blankBlob], 'blank.png', { type: 'image/png' }));
+        const invalidInput = d.getElementById('source-qr-file-3');
+        const previousUrl = d.getElementById('source-url-3').value;
+        invalidInput.files = blankTransfer.files;
+        invalidInput.dispatchEvent(new w.Event('change', { bubbles: true }));
+        await waitFor(function () {
+            return d.getElementById('selection-status').textContent.includes('來源3 QR Code 讀取失敗');
+        }, 'invalid QR image');
+        assert(d.getElementById('selection-status').textContent.includes('找不到'), 'Invalid image error');
+        assert(d.getElementById('source-url-3').value === previousUrl, 'Invalid image preserves source URL');
+        [2, 3].forEach(function (sourceNumber) {
+            d.getElementById('source-enabled-' + sourceNumber).click();
+        });
+        base.remove();
 
         let exportUrl = '';
         const originalExport = w.TierListImageExport;
@@ -150,6 +225,48 @@
             detail: { cards: cards, seriesIndexes: seriesData.indexes }
         }));
         assert(d.getElementById('selection-status').textContent.includes('舊版'), 'Legacy URL message');
+
+        const scoreMatch = d.getElementById('exact-score-match');
+        assert(scoreMatch.checked, 'Exact score matching is enabled by default');
+        const highScoreCard = cards[0];
+        highScoreCard.score = 11;
+        const highScoreUrl = new URL(baseUrl);
+        highScoreUrl.searchParams.set('select', codec.encode([highScoreCard.id]));
+        w.history.replaceState(null, '', highScoreUrl.href);
+        w.dispatchEvent(new w.CustomEvent('tierlist:ready', {
+            detail: { cards: cards, seriesIndexes: seriesData.indexes }
+        }));
+        d.getElementById('draw-count').value = '1';
+        d.getElementById('score-cap').value = '10';
+        d.getElementById('draw-decks-btn').click();
+        assert(!d.getElementById('draw-result').hidden, 'Single-deck draw ignores score cap');
+        assert(d.getElementById('draw-result-decks').textContent.includes('11分'), 'Single-deck draw includes score above cap');
+
+        const pair = [];
+        const pairKeys = new Set();
+        for (const card of cards) {
+            const match = /^([^-|]{3})-([RBGYP])[0-9]{2}$/.exec(card.id);
+            const key = match[1] + '-' + match[2];
+            if (!pairKeys.has(key)) {
+                pair.push(card);
+                pairKeys.add(key);
+            }
+            if (pair.length === 2) break;
+        }
+        pair[0].score = 4;
+        pair[1].score = 6;
+        const pairUrl = new URL(baseUrl);
+        pairUrl.searchParams.set('select', codec.encode(pair.map(function (card) { return card.id; })));
+        w.history.replaceState(null, '', pairUrl.href);
+        w.dispatchEvent(new w.CustomEvent('tierlist:ready', {
+            detail: { cards: cards, seriesIndexes: seriesData.indexes }
+        }));
+        d.getElementById('draw-count').value = '2';
+        d.getElementById('score-cap').value = '10';
+        d.getElementById('draw-repeat-count').value = '1';
+        d.getElementById('draw-decks-btn').click();
+        assert(!d.getElementById('draw-result').hidden, 'Multi-deck exact score draw succeeds');
+        assert(d.getElementById('draw-result-decks').textContent.includes('該組總分：10'), 'Multi-deck exact score matches cap');
 
         result.textContent = 'PASS: ' + passed + ' assertions; ' + cards.length + ' cards; lengths ' + lengths.join(', ');
         document.documentElement.dataset.testStatus = 'passed';
