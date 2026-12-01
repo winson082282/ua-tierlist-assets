@@ -437,14 +437,14 @@ function bootstrapTierList() {
             return cards;
         })
     ])
-    .then(function ([filterOptions, cards]) {
+    .then(function ([seriesData, cards]) {
             allCards = cards;
             setLoadingText('正在繪製分數表...');
             renderCards(allCards);
             setLoadingText('正在初始化篩選器...');
-            initSeriesFilter(filterOptions);
+            initSeriesFilter(seriesData.options);
             window.dispatchEvent(new CustomEvent('tierlist:ready', {
-                detail: { cards: allCards }
+                detail: { cards: allCards, seriesIndexes: seriesData.indexes }
             }));
             if (syncFilterSpacerHeight) syncFilterSpacerHeight();
 
@@ -510,6 +510,7 @@ async function loadSeriesFilterOptions() {
     const lines = csvText.trim().split('\n');
     const groupMap = {}; // { groupName: [...options] }
     const ungroupedOptions = [];
+    const indexes = [];
 
     for (let i = 1; i < lines.length; i++) {
         const fields = parseCSVLine(lines[i].trim());
@@ -522,14 +523,16 @@ async function loadSeriesFilterOptions() {
         if (!value || !label) continue;
 
         const alias = fields[2] ? fields[2].trim() : '';
-        const group = fields[3] ? fields[3].trim() : '';
-        const count = fields[4] ? fields[4].trim() : '—';
-        const average = fields[5] ? fields[5].trim() : '—';
-        const highest = fields[6] ? fields[6].trim() : '—';
-        const lowest = fields[7] ? fields[7].trim() : '—';
+        const index = fields[3] ? fields[3].trim() : '';
+        const group = fields[4] ? fields[4].trim() : '';
+        const count = fields[5] ? fields[5].trim() : '—';
+        const average = fields[6] ? fields[6].trim() : '—';
+        const highest = fields[7] ? fields[7].trim() : '—';
+        const lowest = fields[8] ? fields[8].trim() : '—';
         const description_old = `${alias} 數量: ${count}個 · 平均分數: ${average} · 最高分數: ${highest} · 最低分數: ${lowest}`;
         const description = `數量: ${count}個 · 最高: ${highest}分 · 最低: ${lowest}分`;
         const option = { value: value, label: label, description: description, alias: alias };
+        indexes.push({ id: value, index: index });
 
         if (group) {
             if (!groupMap[group]) groupMap[group] = [];
@@ -550,7 +553,7 @@ async function loadSeriesFilterOptions() {
     // 再加 ungrouped options
     result.push(...ungroupedOptions);
 
-    return result; // ★ 返回選項陣列
+    return { options: result, indexes: indexes };
 }
 
 // --- 從 Google Sheet 讀取卡片資料 ---

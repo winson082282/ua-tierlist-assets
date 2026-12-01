@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>Selection codec tests</title>
+<pre id="result">Running…</pre>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+<script src="../selection-codec.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    const result = document.getElementById('result');
+    let passed = 0;
+    function assert(condition, message) {
+        if (!condition) throw new Error(message);
+        passed++;
+    }
+    function sameIds(actual, expected) {
+        return JSON.stringify(actual.slice().sort()) === JSON.stringify(Array.from(new Set(expected)).sort());
+    }
+    function expectError(fn, text) {
+        try {
+            fn();
+        } catch (error) {
+            assert(error.message.includes(text), 'Unexpected error: ' + error.message);
+            return;
+        }
+        throw new Error('Expected error: ' + text);
+    }
+    function payload(bytes) {
+        let crc = 0xffffffff;
+        bytes.forEach(function (byte) {
+            crc ^= byte;
+            for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+        });
+        crc = (crc ^ 0xffffffff) >>> 0;
+        const checked = bytes.concat([crc & 255, (crc >>> 8) & 255, (crc >>> 16) & 255, crc >>> 24]);
+        return '.2b' + btoa(String.fromCharCode.apply(null, checked))
+            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function base64(bytes) {
+        let text = '';
+        for (let i = 0; i < bytes.length; i += 8192) {
+            text += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        }
+        return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    try {
+        const indexes = [
+            { id: 'BAC', index: 'C2' },
+            { id: 'JJK', index: '2' },
+            { id: 'BLC', index: 'C55' },
+            { id: 'AOT', index: 'C0002' },
+            { id: 'KJ8', index: '123456789012345678901234567890' }
+        ];
+        const codec = SelectionCodec.create(indexes);
+        const example = codec.encode(['BAC-B01', 'BAC-B02']);
+        assert(example === '.2bBQEGjY_yCQ', 'CRC and mask example');
+        assert(sameIds(codec.decode(example), ['BAC-B01', 'BAC-B02']), 'Example round trip');
+
+        const edgeIds = [
+            'BAC-R00', 'BAC-R10', 'BAC-R63', 'BAC-R64', 'BAC-R100',
+            'BAC-A01', 'BAC-Z01', 'JJK-B01', 'BLC-G10', 'AOT-Y01',
+            'KJ8-P100000000000000000000000000000'
+        ];
+        const edgeEncoded = codec.encode(edgeIds);
+        assert(sameIds(codec.decode(edgeEncoded), edgeIds), 'Indexes, colors and serial boundaries');
+        assert(codec.encode(edgeIds.slice().reverse()) === edgeEncoded, 'Deterministic ordering');
+        assert(codec.encode(edgeIds.concat(edgeIds)) === edgeEncoded, 'Duplicate selections');
+
+        [1, 99, 100, 101, 386].forEach(function (count) {
+            const ids = Array.from({ length: count }, function (_, i) {
+                return 'BAC-B' + String(i).padStart(2, '0');
+            });
+            const encoded = codec.encode(ids);
+            assert(encoded.startsWith(count < 100 ? '.2b' : '.2z'), 'Threshold ' + count);
+            assert(sameIds(codec.decode(encoded), ids), 'Threshold round trip ' + count);
+        });
+        const ninetyNine = Array.from({ length: 99 }, function (_, i) {
+            return 'BAC-B' + String(i).padStart(2, '0');
+        });
+        assert(codec.encode(ninetyNine.concat(ninetyNine)).startsWith('.2b'), 'Threshold counts distinct IDs');
+        const compressed = codec.encode(ninetyNine.concat(['BAC-B99']));
+        const binary = atob(compressed.slice(3).replace(/-/g, '+').replace(/_/g, '/'));
+        const compressedBytes = Uint8Array.from(binary, function (char) { return char.charCodeAt(0); });
+        expectError(function () {
+            codec.decode('.2z' + base64(compressedBytes.subarray(0, compressedBytes.length - 1)));
+        }, '解壓縮');
+
+        let seed = 0x5eed1234;
+        function random(max) {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            return seed % max;
+        }
+        const colors = 'BYPGRACDEFHIJKLMNOQSTUVWXZ';
+        for (let trial = 0; trial < 100; trial++) {
+            const ids = [];
+            const count = 1 + random(150);
+            for (let i = 0; i < count; i++) {
+                const index = indexes[random(indexes.length)];
+                ids.push(index.id + '-' + colors[random(colors.length)] + String(random(300)).padStart(2, '0'));
+            }
+            assert(sameIds(codec.decode(codec.encode(ids)), ids), 'Random round trip ' + trial);
+        }
+
+        expectError(function () { codec.decode('old-lz-string'); }, '舊版');
+        expectError(function () { codec.decode('.3bAAAA'); }, '不受支援');
+        expectError(function () { codec.decode('.2b!'); }, '格式不正確');
+        expectError(function () { codec.decode(example.slice(0, -1) + 'A'); }, '完整性檢查');
+        expectError(function () { codec.decode('.2zAA'); }, '解壓縮');
+        expectError(function () { codec.decode(payload([5, 128])); }, '格式不正確');
+        expectError(function () { codec.decode(payload([133, 0, 1, 2])); }, '格式不正確');
+        expectError(function () { codec.decode(payload([5, 0])); }, '格式不正確');
+        expectError(function () { codec.decode(payload([5, 1, 2, 5, 1, 2])); }, '格式不正確');
+        expectError(function () { SelectionCodec.create([{ id: 'JJK', index: '2' }]).decode(example); }, '未知的系列索引');
+        expectError(function () {
+            SelectionCodec.create([{ id: 'BAC', index: 'C2' }, { id: 'JJK', index: 'C2' }]).encode(['BAC-B01']);
+        }, '索引重複');
+        expectError(function () { codec.encode(['BAC-B001']); }, '序號格式不正確');
+
+        const bomb = fflate.deflateSync(new Uint8Array(1024 * 1024 + 1));
+        expectError(function () { codec.decode('.2z' + base64(bomb)); }, '超過處理限制');
+        expectError(function () { codec.decode('.2b' + base64(new Uint8Array(1024 * 1024 + 1))); }, '超過處理限制');
+
+        const saved = window.fflate;
+        try {
+            window.fflate = undefined;
+            expectError(function () { codec.encode(['BAC-B01']); }, '壓縮元件尚未載入');
+            assert(sameIds(codec.decode(example), ['BAC-B01', 'BAC-B02']), 'Uncompressed decoding without fflate');
+            expectError(function () { codec.decode('.2zAA'); }, '壓縮元件尚未載入');
+        } finally {
+            window.fflate = saved;
+        }
+
+        result.textContent = 'PASS: ' + passed + ' assertions';
+        document.documentElement.dataset.testStatus = 'passed';
+    } catch (error) {
+        result.textContent = 'FAIL: ' + error.stack;
+        document.documentElement.dataset.testStatus = 'failed';
+        console.error(error);
+    }
+}());
+</script>
+</html>

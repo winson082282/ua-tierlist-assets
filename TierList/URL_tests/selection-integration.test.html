@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>Selection integration tests</title>
+<pre id="result">Running…</pre>
+<iframe id="app" src="../UA天梯表網頁.html" width="1000" height="800"></iframe>
+<script>
+(async function () {
+    'use strict';
+
+    const result = document.getElementById('result');
+    let passed = 0;
+    function assert(condition, message) {
+        if (!condition) throw new Error(message);
+        passed++;
+    }
+    async function waitFor(test, label) {
+        for (let i = 0; i < 500; i++) {
+            if (test()) return;
+            await new Promise(function (resolve) { setTimeout(resolve, 50); });
+        }
+        const app = document.getElementById('app').contentDocument;
+        const status = app && app.getElementById('selection-status');
+        const loading = app && app.getElementById('card-loading');
+        throw new Error('Timed out: ' + label + '; status=' +
+            (status ? status.textContent : '') + '; loading=' + (loading ? loading.textContent : ''));
+    }
+    function sameIds(actual, expected) {
+        return JSON.stringify(actual.slice().sort()) === JSON.stringify(expected.slice().sort());
+    }
+
+    try {
+        const frame = document.getElementById('app');
+        await waitFor(function () {
+            return frame.contentDocument &&
+                frame.contentDocument.getElementById('selection-status') &&
+                frame.contentDocument.getElementById('selection-status').textContent.includes('資料載入完成');
+        }, 'page initialization');
+        const w = frame.contentWindow;
+        const d = frame.contentDocument;
+        const cards = w.eval('allCards').slice();
+        const seriesData = await w.loadSeriesFilterOptions();
+        const codec = w.SelectionCodec.create(seriesData.indexes);
+        const baseUrl = w.location.href.split('?')[0];
+        let copied = '';
+        Object.defineProperty(w.navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: async function (text) { copied = text; } }
+        });
+        d.execCommand = function () {
+            copied = d.activeElement.value;
+            return true;
+        };
+        assert(cards.length >= 101, 'Current cards available');
+
+        const lengths = [];
+        for (const count of [1, 99, 100, 101, cards.length]) {
+            const ids = cards.slice(0, count).map(function (card) { return card.id; });
+            const value = codec.encode(ids);
+            lengths.push(count + ':' + value.length);
+            assert(value.startsWith(count < 100 ? '.2b' : '.2z'), 'Format ' + count);
+            d.getElementById('clear-selection-btn').click();
+            const url = new URL(baseUrl);
+            url.searchParams.set('select', value);
+            w.history.replaceState(null, '', url.href);
+            w.dispatchEvent(new w.CustomEvent('tierlist:ready', {
+                detail: { cards: cards, seriesIndexes: seriesData.indexes }
+            }));
+            const restored = Array.from(d.querySelectorAll('.deck-card.is-selected'), function (card) {
+                return card.closest('[data-deck-id]').dataset.deckId;
+            });
+            assert(sameIds(restored, ids), 'Restored IDs ' + count);
+            copied = '';
+            d.getElementById('share-selection-btn').click();
+            await waitFor(function () { return copied !== ''; }, 'copy ' + count);
+            const copiedValue = new URL(copied).searchParams.get('select');
+            assert(copiedValue === value, 'Copied value ' + count);
+            const source = d.getElementById('source-url-2');
+            source.value = copied;
+            source.dispatchEvent(new w.Event('input', { bubbles: true }));
+            assert(d.getElementById('source-count-2').textContent.includes(count + '副'), 'Source count ' + count);
+            const source3 = d.getElementById('source-url-3');
+            source3.value = copied;
+            source3.dispatchEvent(new w.Event('input', { bubbles: true }));
+            assert(d.getElementById('source-count-3').textContent.includes(count + '副'), 'Source 3 count ' + count);
+        }
+
+        d.getElementById('clear-selection-btn').click();
+        const singleId = cards[0].id;
+        const singleUrl = new URL(baseUrl);
+        singleUrl.searchParams.set('select', codec.encode([singleId]));
+        w.history.replaceState(null, '', singleUrl.href);
+        w.dispatchEvent(new w.CustomEvent('tierlist:ready', {
+            detail: { cards: cards, seriesIndexes: seriesData.indexes }
+        }));
+
+        for (const count of [1, 100]) {
+            const qrUrl = new URL(baseUrl);
+            qrUrl.searchParams.set('select', codec.encode(cards.slice(0, count).map(function (card) { return card.id; })));
+            const qrNode = d.createElement('div');
+            d.body.appendChild(qrNode);
+            new w.QRCode(qrNode, { text: qrUrl.href, width: 512, height: 512 });
+            const qrCanvas = qrNode.querySelector('canvas');
+            const qrBlob = await new Promise(function (resolve) { qrCanvas.toBlob(resolve, 'image/png'); });
+            const qrFile = new w.File([qrBlob], 'selection.png', { type: 'image/png' });
+            const transfer = new w.DataTransfer();
+            transfer.items.add(qrFile);
+            const fileInput = d.getElementById('source-qr-file-2');
+            fileInput.files = transfer.files;
+            fileInput.dispatchEvent(new w.Event('change', { bubbles: true }));
+            await waitFor(function () {
+                return d.getElementById('selection-status').textContent.includes('QR Code 讀取');
+            }, 'QR decode ' + count);
+            assert(d.getElementById('selection-status').textContent.includes('讀取完成'), 'QR source decoding ' + count);
+            assert(d.getElementById('source-count-2').textContent.includes(count + '副'), 'QR source count ' + count);
+            qrNode.remove();
+        }
+
+        let exportUrl = '';
+        const originalExport = w.TierListImageExport;
+        w.TierListImageExport = {
+            buildExportHeader: function (options) {
+                exportUrl = options.qrText;
+                return d.createElement('div');
+            },
+            waitForImagesReady: async function () {},
+            buildTimestampSuffix: function () { return 'test'; },
+            exportElementToPng: async function () {}
+        };
+        d.getElementById('export-selection-btn').click();
+        await waitFor(function () { return d.getElementById('export-title-dialog').open; }, 'export dialog');
+        d.getElementById('export-title-dialog').close('confirm');
+        await waitFor(function () { return exportUrl !== ''; }, 'image export');
+        assert(sameIds(codec.decode(new URL(exportUrl).searchParams.get('select')), [singleId]), 'Export QR URL');
+        w.TierListImageExport = originalExport;
+
+        const compression = w.fflate;
+        w.fflate = undefined;
+        d.getElementById('share-selection-btn').click();
+        await waitFor(function () {
+            return d.getElementById('selection-status').textContent.includes('壓縮元件尚未載入');
+        }, 'missing compression library');
+        assert(d.getElementById('selection-status').classList.contains('is-error'), 'Missing library error');
+        w.fflate = compression;
+
+        const oldUrl = new URL(baseUrl);
+        oldUrl.searchParams.set('select', 'old-lz-data');
+        w.history.replaceState(null, '', oldUrl.href);
+        w.dispatchEvent(new w.CustomEvent('tierlist:ready', {
+            detail: { cards: cards, seriesIndexes: seriesData.indexes }
+        }));
+        assert(d.getElementById('selection-status').textContent.includes('舊版'), 'Legacy URL message');
+
+        result.textContent = 'PASS: ' + passed + ' assertions; ' + cards.length + ' cards; lengths ' + lengths.join(', ');
+        document.documentElement.dataset.testStatus = 'passed';
+    } catch (error) {
+        result.textContent = 'FAIL: ' + error.stack;
+        document.documentElement.dataset.testStatus = 'failed';
+        console.error(error);
+    }
+}());
+</script>
+</html>

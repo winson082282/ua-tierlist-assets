@@ -7,6 +7,7 @@
     const cardsById = new Map();
     const selectedIds = new Set();
     let cardsReady = false;
+    let selectionCodec = null;
     let selectionMode = 'view';
     let drawResult = [];
 
@@ -69,48 +70,14 @@
     }
 
     function compressDeckIds(ids) {
-        if (!window.LZString || typeof window.LZString.compressToEncodedURIComponent !== 'function') {
-            throw new Error('網址壓縮元件尚未載入，請檢查網路連線後重新整理。');
-        }
-
-        const groupedIds = new Map();
-        ids.forEach(function (id) {
-            const match = /^([^-|]{3})-([^-|]{3})$/.exec(id);
-            if (!match) throw new Error('牌組 ID 格式不正確，無法產生分享網址：' + id);
-
-            if (!groupedIds.has(match[1])) groupedIds.set(match[1], []);
-            groupedIds.get(match[1]).push(match[2]);
-        });
-
-        const groupedPayload = Array.from(groupedIds.keys()).sort().map(function (prefix) {
-            return prefix + '-' + groupedIds.get(prefix).sort().join('');
-        }).join('|');
-
-        return window.LZString.compressToEncodedURIComponent(groupedPayload);
-    }
-
-    function expandGroupedDeckIds(value) {
-        const ids = [];
-        value.split('|').forEach(function (group) {
-            const match = /^([^-|]{3})-((?:[^-|]{3})+)$/.exec(group);
-            if (!match) throw new Error('分享網址的牌組 ID 格式不正確。');
-
-            for (let index = 0; index < match[2].length; index += 3) {
-                ids.push(match[1] + '-' + match[2].slice(index, index + 3));
-            }
-        });
-        if (!ids.length) throw new Error('分享網址沒有有效的牌組 ID。');
-        return ids;
+        if (!selectionCodec) throw new Error('系列索引資料尚未載入。');
+        return selectionCodec.encode(ids);
     }
 
     function decodeDeckIds(params) {
         if (params.has(SELECT_PARAM)) {
-            if (!window.LZString || typeof window.LZString.decompressFromEncodedURIComponent !== 'function') {
-                throw new Error('網址解壓縮元件尚未載入，請檢查網路連線後重新整理。');
-            }
-            const decoded = window.LZString.decompressFromEncodedURIComponent(params.get(SELECT_PARAM));
-            if (!decoded) throw new Error('分享網址的 select 參數無法解壓縮。');
-            return expandGroupedDeckIds(decoded);
+            if (!selectionCodec) throw new Error('系列索引資料尚未載入。');
+            return selectionCodec.decode(params.get(SELECT_PARAM));
         }
         return null;
     }
@@ -293,7 +260,10 @@
         resolved.cards.forEach(function (card) { selectedIds.add(card.id); });
 
         renderSelectedDecks();
-        setMessage('已從分享網址還原 ' + resolved.cards.length + ' 副牌組。', false);
+        const missingMessage = resolved.missing.length
+            ? '有 ' + resolved.missing.length + ' 副牌組不存在：' + resolved.missing.join('、') + '。'
+            : '';
+        setMessage('已從分享網址還原 ' + resolved.cards.length + ' 副牌組。' + missingMessage, !!resolved.missing.length);
     }
 
     function updateSourceInputStates() {
@@ -890,9 +860,11 @@
         }
     }
 
-    function initializeCards(cards) {
+    function initializeCards(cards, seriesIndexes) {
         cardsReady = false;
         cardsById.clear();
+        if (!window.SelectionCodec) throw new Error('網址編碼元件尚未載入，請重新整理頁面。');
+        selectionCodec = window.SelectionCodec.create(seriesIndexes);
         cards.forEach(function (card) {
             if (!card.id) throw new Error('牌組資料缺少穩定 ID，無法啟用選取功能。');
             if (cardsById.has(card.id)) throw new Error('牌組 ID 重複：' + card.id);
@@ -1075,7 +1047,7 @@
         bindEvents();
         window.addEventListener('tierlist:ready', function (event) {
             try {
-                initializeCards(event.detail.cards);
+                initializeCards(event.detail.cards, event.detail.seriesIndexes);
             } catch (error) {
                 setMessage('選牌功能初始化失敗：' + error.message, true);
                 console.error('選牌功能初始化失敗：', error);
