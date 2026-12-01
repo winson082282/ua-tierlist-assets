@@ -785,6 +785,7 @@ async function exportTierListImage() {
     btn.disabled = true;
     btn.textContent = '匯出中...';
 
+    let exportNode = null;
     try {
         // 匯出時解除原生 lazy loading，避免未滾動到的圖片不開始載入。
         lazyImages.forEach(function (img) {
@@ -800,13 +801,33 @@ async function exportTierListImage() {
         });
         btn.textContent = '匯出中...';
 
-        const pad = n => String(n).padStart(2, '0');
-        const now = new Date();
-        const timestamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '_' + pad(now.getHours()) + pad(now.getMinutes());
         if (!window.TierListImageExport || typeof window.TierListImageExport.exportElementToPng !== 'function') {
             throw new Error('圖片匯出元件尚未載入。');
         }
-        await window.TierListImageExport.exportElementToPng(target, {
+
+        // 複製一份離屏節點加上標題列，避免直接修改畫面上的即時內容。
+        exportNode = target.cloneNode(true);
+        exportNode.querySelectorAll('[id]').forEach(function (element) {
+            element.removeAttribute('id');
+        });
+        exportNode.style.position = 'fixed';
+        exportNode.style.left = '-10000px';
+        exportNode.style.top = '0';
+        exportNode.style.width = target.getBoundingClientRect().width + 'px';
+        exportNode.style.backgroundColor = '#faf6f0';
+
+        const qrText = window.location.href.split('?')[0];
+        const header = window.TierListImageExport.buildExportHeader({
+            title: '水鬼遠征隊 特殊賽分數表',
+            qrText: qrText
+        });
+        exportNode.insertBefore(header, exportNode.firstChild);
+
+        document.body.appendChild(exportNode);
+        await window.TierListImageExport.waitForImagesReady(exportNode);
+
+        const timestamp = window.TierListImageExport.buildTimestampSuffix();
+        await window.TierListImageExport.exportElementToPng(exportNode, {
             filename: `水鬼遠征隊_特殊賽分數表_${timestamp}.png`,
             backgroundColor: '#faf6f0'
         });
@@ -814,6 +835,9 @@ async function exportTierListImage() {
         console.error('匯出圖片失敗：', err);
         alert('匯出圖片失敗，請稍後再試。');
     } finally {
+        if (exportNode && exportNode.parentNode) {
+            exportNode.parentNode.removeChild(exportNode);
+        }
         lazyImages.forEach(function (img) {
             img.setAttribute('loading', 'lazy');
         });

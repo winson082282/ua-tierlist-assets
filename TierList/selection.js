@@ -768,20 +768,46 @@
         if (!copied) throw new Error('複製失敗，請使用瀏覽器分享或複製網址功能。');
     }
 
-    async function waitForOutputImage(image) {
-        for (let attempt = 0; attempt < 50; attempt++) {
-            if (image.naturalWidth > 0) return;
-            if (typeof image.decode === 'function') {
-                try {
-                    await image.decode();
-                } catch (error) {
-                    // Some browsers reject decode() while a newly created image is still loading.
-                }
-                if (image.naturalWidth > 0) return;
-            }
-            await new Promise(function (resolve) { setTimeout(resolve, 100); });
+    let lastExportTitle = '我的牌組';
+
+    // 去除 Windows/macOS 檔名不允許的字元；清空後回退為預設標題。
+    function sanitizeFilenameTitle(title) {
+        const cleaned = String(title == null ? '' : title)
+            .replace(/[\\/:*?"<>|]/g, '')
+            .trim();
+        return cleaned || '我的牌組';
+    }
+
+    // 跳出標題輸入 dialog，確認後回傳使用者輸入的標題，取消則回傳 null。
+    function promptExportTitle() {
+        const dialog = elements.exportTitleDialog;
+        const input = elements.exportTitleInput;
+        if (!dialog || typeof dialog.showModal !== 'function') {
+            const typed = window.prompt('請輸入匯出圖片標題：', lastExportTitle);
+            if (typed == null) return Promise.resolve(null);
+            lastExportTitle = typed.trim() || '我的牌組';
+            return Promise.resolve(lastExportTitle);
         }
-        throw new Error('有牌組圖片載入失敗，請稍後重試。');
+
+        return new Promise(function (resolve) {
+            input.value = lastExportTitle;
+            dialog.returnValue = '';
+
+            function onClose() {
+                dialog.removeEventListener('close', onClose);
+                if (dialog.returnValue === 'confirm') {
+                    lastExportTitle = input.value.trim() || '我的牌組';
+                    resolve(lastExportTitle);
+                } else {
+                    resolve(null);
+                }
+            }
+
+            dialog.addEventListener('close', onClose);
+            dialog.showModal();
+            input.focus();
+            input.select();
+        });
     }
 
     async function exportSelectionImage() {
@@ -790,6 +816,9 @@
             setMessage('請先選取牌組，再匯出牌組圖片。', true);
             return;
         }
+
+        const title = await promptExportTitle();
+        if (title === null) return;
 
         const button = elements.exportButton;
         const originalText = button.textContent;
@@ -837,12 +866,17 @@
         button.textContent = '匯出中...';
         document.body.appendChild(exportNode);
         try {
-            await Promise.all(Array.from(exportNode.querySelectorAll('img')).map(waitForOutputImage));
             if (!window.TierListImageExport || typeof window.TierListImageExport.exportElementToPng !== 'function') {
                 throw new Error('圖片匯出元件尚未載入。');
             }
+            const shareUrl = makeShareUrl(cards.map(function (card) { return card.id; }));
+            const header = window.TierListImageExport.buildExportHeader({ title: title, qrText: shareUrl });
+            exportNode.insertBefore(header, exportNode.firstChild);
+
+            await window.TierListImageExport.waitForImagesReady(exportNode);
+            const filename = sanitizeFilenameTitle(title) + '_' + window.TierListImageExport.buildTimestampSuffix() + '.png';
             await window.TierListImageExport.exportElementToPng(exportNode, {
-                filename: 'ua-deck-selection-images.png',
+                filename: filename,
                 backgroundColor: '#faf6f0'
             });
             setMessage('已選牌組圖片已匯出。', false);
@@ -915,6 +949,9 @@
         elements.drawResult = byId('draw-result');
         elements.resultDecks = byId('draw-result-decks');
         elements.exportButton = byId('export-selection-btn');
+        elements.exportTitleDialog = byId('export-title-dialog');
+        elements.exportTitleInput = byId('export-title-input');
+        elements.exportTitleCancelBtn = byId('export-title-cancel-btn');
     }
 
     function applySelectionMode(mode) {
@@ -992,6 +1029,10 @@
         byId('draw-decks-btn').addEventListener('click', drawDecks);
         byId('clear-draw-result-btn').addEventListener('click', clearDrawResult);
         elements.exportButton.addEventListener('click', exportSelectionImage);
+        elements.exportTitleCancelBtn.addEventListener('click', function () {
+            elements.exportTitleDialog.returnValue = 'cancel';
+            elements.exportTitleDialog.close();
+        });
 
         [1, 2, 3].forEach(function (sourceNumber) {
             const table = elements['sourceBreakdown' + sourceNumber];

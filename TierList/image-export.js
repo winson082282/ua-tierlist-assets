@@ -1,6 +1,82 @@
 (function () {
     'use strict';
 
+    // 產生 YYYYMMDD_HHmm 格式的時間戳記，供各匯出功能的檔名共用。
+    function buildTimestampSuffix() {
+        const pad = n => String(n).padStart(2, '0');
+        const now = new Date();
+        return now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '_' + pad(now.getHours()) + pad(now.getMinutes());
+    }
+
+    // 產生 yyyy/MM/dd 格式的日期字串，供匯出圖片標題列的「製作日期」顯示用。
+    function buildDisplayDate() {
+        const pad = n => String(n).padStart(2, '0');
+        const now = new Date();
+        return now.getFullYear() + '/' + pad(now.getMonth() + 1) + '/' + pad(now.getDate());
+    }
+
+    async function waitForImageReady(image) {
+        for (let attempt = 0; attempt < 50; attempt++) {
+            if (image.naturalWidth > 0) return;
+            if (typeof image.decode === 'function') {
+                try {
+                    await image.decode();
+                } catch (error) {
+                    // Some browsers reject decode() while a newly created image is still loading.
+                }
+                if (image.naturalWidth > 0) return;
+            }
+            await new Promise(function (resolve) { setTimeout(resolve, 100); });
+        }
+        throw new Error('有圖片載入失敗，請稍後重試。');
+    }
+
+    // 等待目標節點內所有 <img>（含匯出標題列的 QR Code 圖片）完成載入。
+    async function waitForImagesReady(root) {
+        if (!root) return;
+        await Promise.all(Array.from(root.querySelectorAll('img')).map(waitForImageReady));
+    }
+
+    // 建立匯出圖片最上方的標題列：QR Code 置左、標題置中、製作日期置右。
+    function buildExportHeader(options) {
+        const title = (options && options.title) || '';
+        const qrText = (options && options.qrText) || '';
+
+        if (!window.QRCode) {
+            throw new Error('QR Code 產生元件尚未載入，請檢查網路連線後重新整理。');
+        }
+
+        const header = document.createElement('div');
+        header.className = 'export-header';
+
+        const qrContainer = document.createElement('div');
+        qrContainer.className = 'export-header-qr';
+        try {
+            // eslint-disable-next-line no-new
+            new window.QRCode(qrContainer, {
+                text: qrText,
+                width: 120,
+                height: 120,
+                correctLevel: window.QRCode.CorrectLevel.M
+            });
+        } catch (error) {
+            throw new Error('網址過長，無法產生 QR Code。');
+        }
+
+        const titleEl = document.createElement('h2');
+        titleEl.className = 'export-header-title';
+        titleEl.textContent = title;
+
+        const dateEl = document.createElement('div');
+        dateEl.className = 'export-header-date';
+        dateEl.textContent = '製作日期: ' + buildDisplayDate();
+
+        header.appendChild(qrContainer);
+        header.appendChild(titleEl);
+        header.appendChild(dateEl);
+        return header;
+    }
+
     async function exportElementToPng(target, options) {
         if (!target) throw new Error('圖片匯出目標不存在。');
         if (typeof window.html2canvas !== 'function') {
@@ -24,6 +100,11 @@
     }
 
     window.TierListImageExport = {
-        exportElementToPng: exportElementToPng
+        exportElementToPng: exportElementToPng,
+        buildTimestampSuffix: buildTimestampSuffix,
+        buildDisplayDate: buildDisplayDate,
+        waitForImagesReady: waitForImagesReady,
+        buildExportHeader: buildExportHeader
     };
 }());
+

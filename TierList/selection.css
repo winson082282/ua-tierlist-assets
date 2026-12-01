@@ -52,6 +52,33 @@
     cursor: pointer;
 }
 
+.selection-mode-draw-label {
+    position: relative;
+}
+
+.mode-new-badge {
+    position: absolute;
+    top: -9px;
+    right: -30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    height: 16px;
+    color: #ffd27a;
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    background: rgba(205, 112, 32, 0.85);
+    border: 1px solid rgba(255, 222, 151, 0.56);
+    border-radius: 999px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.24);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+}
+
 .selection-heading,
 .selection-actions,
 .selection-total,
@@ -720,4 +747,118 @@
         position: absolute;
         left: 8px;
     }
+}
+
+/* 匯出選取牌組圖片：標題輸入 dialog */
+.export-title-dialog {
+    min-width: 280px;
+    max-width: calc(100vw - 32px);
+    padding: 0;
+    color: var(--text-main);
+    background: #fdfaf5;
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    box-shadow: var(--panel-shadow);
+}
+
+.export-title-dialog::backdrop {
+    background: rgba(45, 37, 31, 0.45);
+}
+
+.export-title-dialog-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 20px;
+}
+
+.export-title-dialog-form h3 {
+    margin: 0;
+}
+
+.export-title-dialog-form label {
+    font-weight: 700;
+}
+
+.export-title-dialog-form input[type="text"] {
+    padding: 8px 10px;
+    color: var(--text-main);
+    font: inherit;
+    background: #fff;
+    border: 1px solid var(--panel-border-strong);
+    border-radius: 8px;
+}
+
+.export-title-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.export-title-dialog-actions button {
+    padding: 7px 16px;
+    font: inherit;
+    cursor: pointer;
+    border-radius: 999px;
+}
+
+#export-title-confirm-btn {
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent-2), var(--accent-3));
+    border: 1px solid var(--panel-border-strong);
+}
+
+#export-title-confirm-btn:hover {
+    filter: brightness(0.96);
+}
+
+#export-title-cancel-btn {
+    color: var(--text-main);
+    background: transparent;
+    border: 1px solid var(--panel-border-strong);
+}
+
+#export-title-cancel-btn:hover {
+    background: rgba(0, 0, 0, 0.04);
+}
+
+/* 匯出圖片最上方的標題列（QR Code 置左、標題置中、製作日期置右），供「匯出分數表圖片」與「匯出選取牌組圖片」共用 */
+.export-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 18px;
+    background: #faf6f0;
+    border-bottom: 1px solid var(--panel-border);
+}
+
+.export-header-title {
+    flex: 1 1 auto;
+    margin: 0;
+    color: var(--text-main);
+    font-size: 2.2rem;
+    font-weight: 800;
+    text-align: center;
+    word-break: break-word;
+}
+
+.export-header-qr {
+    flex: 0 0 auto;
+    width: 148px;
+    height: 148px;
+    box-sizing: border-box;
+    padding: 14px;
+    background: #fff;
+    border-radius: 8px;
+    display: block;
+}
+
+.export-header-date {
+    flex: 0 0 auto;
+    color: var(--text-main);
+    font-size: 0.78rem;
+    font-weight: 400;
+    opacity: 0.6;
+    white-space: nowrap;
 }

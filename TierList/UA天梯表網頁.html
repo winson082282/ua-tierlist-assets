@@ -81,9 +81,10 @@
       <input type="radio" name="selection-mode" value="view" checked>
       <span>觀看模式</span>
     </label>
-    <label>
+    <label class="selection-mode-draw-label">
       <input type="radio" name="selection-mode" value="draw">
       <span>抽選模式</span>
+      <span class="mode-new-badge" aria-hidden="true">NEW</span>
     </label>
   </div>
   <div class="tier-export-section">
@@ -251,6 +252,18 @@
     </section>
   </section>
 
+  <dialog id="export-title-dialog" class="export-title-dialog" aria-labelledby="export-title-dialog-heading">
+    <form method="dialog" class="export-title-dialog-form">
+      <h3 id="export-title-dialog-heading">設定匯出圖片標題</h3>
+      <label for="export-title-input">圖片標題</label>
+      <input id="export-title-input" type="text" value="我的牌組" maxlength="60" autocomplete="off">
+      <div class="export-title-dialog-actions">
+        <button type="button" id="export-title-cancel-btn">取消</button>
+        <button type="submit" id="export-title-confirm-btn" value="confirm">確定</button>
+      </div>
+    </form>
+  </dialog>
+
   <br/>
   <div class="tier-list-surface">
     <div class="loading-row" data-html2canvas-ignore="true">
@@ -283,6 +296,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 
 <!--image-export.js-->
 <script src="./image-export.js"></script>
