@@ -771,7 +771,7 @@
         return cleaned || '我的牌組';
     }
 
-    // 跳出標題輸入 dialog，確認後回傳使用者輸入的標題，取消則回傳 null。
+    // 跳出標題輸入 dialog，確認後回傳 { title, hideHeader }（hideHeader 代表匯出時不含標題列與 QR Code），取消則回傳 null。
     function promptExportTitle() {
         const dialog = elements.exportTitleDialog;
         const input = elements.exportTitleInput;
@@ -779,7 +779,7 @@
             const typed = window.prompt('請輸入匯出圖片標題：', lastExportTitle);
             if (typed == null) return Promise.resolve(null);
             lastExportTitle = typed.trim() || '我的牌組';
-            return Promise.resolve(lastExportTitle);
+            return Promise.resolve({ title: lastExportTitle, hideHeader: false });
         }
 
         return new Promise(function (resolve) {
@@ -788,9 +788,9 @@
 
             function onClose() {
                 dialog.removeEventListener('close', onClose);
-                if (dialog.returnValue === 'confirm') {
+                if (dialog.returnValue === 'confirm' || dialog.returnValue === 'confirm-no-header') {
                     lastExportTitle = input.value.trim() || '我的牌組';
-                    resolve(lastExportTitle);
+                    resolve({ title: lastExportTitle, hideHeader: dialog.returnValue === 'confirm-no-header' });
                 } else {
                     resolve(null);
                 }
@@ -810,8 +810,10 @@
             return;
         }
 
-        const title = await promptExportTitle();
-        if (title === null) return;
+        const promptResult = await promptExportTitle();
+        if (promptResult === null) return;
+        const title = promptResult.title;
+        const hideHeader = promptResult.hideHeader;
 
         const button = elements.exportButton;
         const originalText = button.textContent;
@@ -862,9 +864,11 @@
             if (!window.TierListImageExport || typeof window.TierListImageExport.exportElementToPng !== 'function') {
                 throw new Error('圖片匯出元件尚未載入。');
             }
-            const shareUrl = makeShareUrl(cards.map(function (card) { return card.id; }));
-            const header = window.TierListImageExport.buildExportHeader({ title: title, qrText: shareUrl });
-            exportNode.insertBefore(header, exportNode.firstChild);
+            if (!hideHeader) {
+                const shareUrl = makeShareUrl(cards.map(function (card) { return card.id; }));
+                const header = window.TierListImageExport.buildExportHeader({ title: title, qrText: shareUrl });
+                exportNode.insertBefore(header, exportNode.firstChild);
+            }
 
             await window.TierListImageExport.waitForImagesReady(exportNode);
             const filename = sanitizeFilenameTitle(title) + '_' + window.TierListImageExport.buildTimestampSuffix() + '.png';

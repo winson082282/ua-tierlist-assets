@@ -254,12 +254,12 @@
 
   <dialog id="export-title-dialog" class="export-title-dialog" aria-labelledby="export-title-dialog-heading">
     <form method="dialog" class="export-title-dialog-form">
-      <h3 id="export-title-dialog-heading">設定匯出圖片標題</h3>
-      <label for="export-title-input">圖片標題</label>
-      <input id="export-title-input" type="text" value="我的牌組" maxlength="60" autocomplete="off">
+      <h3 id="export-title-dialog-heading">設定圖片標題</h3>
+      <input id="export-title-input" type="text" value="我的牌組" maxlength="20" autocomplete="off">
       <div class="export-title-dialog-actions">
         <button type="button" id="export-title-cancel-btn">取消</button>
         <button type="submit" id="export-title-confirm-btn" value="confirm">確定</button>
+        <button type="submit" id="export-title-no-header-btn" value="confirm-no-header">無標題匯出</button>
       </div>
     </form>
   </dialog>

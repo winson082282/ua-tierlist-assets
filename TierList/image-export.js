@@ -1,6 +1,9 @@
 (function () {
     'use strict';
 
+    // QR Code 中心疊加的小圖示：使用線上圖庫網址，由使用者端即時載入，不隨專案發布本地檔案。
+    const QR_LOGO_SRC = 'https://i.postimg.cc/pTZTct0K/MIZUONI-logo.png';
+
     // 產生 YYYYMMDD_HHmm 格式的時間戳記，供各匯出功能的檔名共用。
     function buildTimestampSuffix() {
         const pad = n => String(n).padStart(2, '0');
@@ -57,11 +60,17 @@
                 text: qrText,
                 width: 512,
                 height: 512,
-                correctLevel: window.QRCode.CorrectLevel.M
+                correctLevel: window.QRCode.CorrectLevel.Q
             });
         } catch (error) {
             throw new Error('網址過長，無法產生 QR Code。');
         }
+
+        // 以背景圖方式疊加中心圖示：容錯等級 Q 可容忍中心區塊被圖示遮蔽，且背景圖載入失敗（例如離線）不會像 <img> 一樣擋住匯出流程。
+        const qrLogo = document.createElement('div');
+        qrLogo.className = 'export-header-qr-logo';
+        qrLogo.style.backgroundImage = "url('" + QR_LOGO_SRC + "')";
+        qrContainer.appendChild(qrLogo);
 
         const titleEl = document.createElement('h2');
         titleEl.className = 'export-header-title';

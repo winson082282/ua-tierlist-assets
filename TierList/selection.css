@@ -803,6 +803,17 @@
     filter: brightness(0.96);
 }
 
+/* 深色款：匯出時不含標題列與 QR Code，與確定鈕的暖橘色區隔 */
+#export-title-no-header-btn {
+    color: #fff;
+    background: linear-gradient(135deg, #4a3f35, #2e2620);
+    border: 1px solid var(--panel-border-strong);
+}
+
+#export-title-no-header-btn:hover {
+    filter: brightness(1.15);
+}
+
 #export-title-cancel-btn {
     color: var(--text-main);
     background: transparent;
@@ -813,8 +824,9 @@
     background: rgba(0, 0, 0, 0.04);
 }
 
-/* 匯出圖片最上方的標題列（QR Code 置左、標題置中、製作日期置右），供「匯出分數表圖片」與「匯出選取牌組圖片」共用 */
+/* 匯出圖片最上方的標題列（QR Code 置左、標題置中、製作日期置右下角），供「匯出分數表圖片」與「匯出選取牌組圖片」共用 */
 .export-header {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 16px;
@@ -834,6 +846,7 @@
 }
 
 .export-header-qr {
+    position: relative;
     flex: 0 0 auto;
     width: 148px;
     height: 148px;
@@ -850,8 +863,26 @@
     height: 120px;
 }
 
+/* QR Code 中心疊加的小圖示，尺寸約為 QR 可視區塊（120px）的 30%（面積占比僅約 9%，遠低於容錯等級 Q 可容忍的 25%），放大後圖示細節才不會因為顯示像素太少而糊成一團；白底 + 外框留白避免影響掃描辨識 */
+.export-header-qr-logo {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 36px;
+    height: 36px;
+    background-color: #fff;
+    background-size: 88%;
+    background-position: center;
+    background-repeat: no-repeat;
+    border-radius: 8px;
+    box-shadow: 0 0 0 3px #fff;
+}
+
 .export-header-date {
-    flex: 0 0 auto;
+    position: absolute;
+    right: 18px;
+    bottom: 8px;
     color: var(--text-main);
     font-size: 0.78rem;
     font-weight: 400;
