@@ -29,6 +29,189 @@
         return JSON.stringify(actual.slice().sort()) === JSON.stringify(expected.slice().sort());
     }
 
+    async function testScoreFilters(w, d, cards, seriesData) {
+        const allCards = w.eval('allCards');
+        const firstSeries = seriesData.indexes[0].id;
+        const secondSeries = seriesData.indexes.find(function (item) { return item.id !== firstSeries; }).id;
+        const fixtures = [
+            { ...cards[0], score: 0, color: '綠', series: firstSeries },
+            { ...cards[1], score: 10, color: '黃', series: firstSeries },
+            { ...cards[2], score: 5, color: '綠', series: secondSeries },
+            { ...cards[3], score: 11, color: '紅', series: secondSeries }
+        ];
+        fixtures.forEach(function (card) {
+            card.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+        });
+        allCards.splice(0, allCards.length, ...fixtures);
+        w.renderCards(allCards);
+        w.dispatchEvent(new w.CustomEvent('tierlist:ready', {
+            detail: { cards: allCards, seriesIndexes: seriesData.indexes }
+        }));
+
+        const series = d.getElementById('series-filter');
+        const scores = d.getElementById('score-checkboxes');
+        const colors = d.getElementById('color-checkboxes');
+        const score = function (value) { return scores.querySelector('input[value="' + value + '"]'); };
+        const color = function (value) { return colors.querySelector('input[value="' + value + '"]'); };
+        const title = function () { return d.getElementById('filter-condition-count').textContent; };
+        const visibleScores = function () {
+            return Array.from(d.querySelectorAll('.tier-row')).filter(function (row) {
+                return row.style.display !== 'none';
+            }).map(function (row) { return Number(row.dataset.score); });
+        };
+        const setSeries = function (value) {
+            series.setValue(value);
+            series.dispatchEvent(new w.Event('change', { bubbles: true }));
+        };
+
+        scores.dispatchEvent(new w.Event('change', { bubbles: true }));
+        assert(!score(0).disabled && !score(10).disabled && score(4).disabled, 'Available scores follow cards');
+        assert(visibleScores().includes(11) && title() === '篩選條件(0)', 'No score selected includes all scores');
+        score(0).click();
+        score(10).click();
+        assert(sameIds(visibleScores(), [0, 10]) && title() === '篩選條件(2)', 'Score boundaries and multiple values');
+        score(5).click();
+        color('綠').click();
+        color('黃').click();
+        setSeries([firstSeries, secondSeries]);
+        assert(title() === '篩選條件(7)', 'Counts each selected series, score and color');
+        score(5).click();
+        color('綠').click();
+        color('黃').click();
+        setSeries([]);
+        color('黃').click();
+        assert(sameIds(visibleScores(), [10]) && title() === '篩選條件(3)', 'Score and color intersect');
+        setSeries([firstSeries]);
+        assert(title() === '篩選條件(4)' && score(5).disabled, 'Series limits available scores and adds to count');
+        setSeries([secondSeries]);
+        assert(!score(0).checked && !score(10).checked && score(0).disabled &&
+            !color('黃').checked && title() === '篩選條件(1)', 'Unavailable selections are cleared');
+        setSeries([firstSeries]);
+        score(0).click();
+        color('黃').click();
+        assert(!score(0).disabled && !color('黃').disabled && visibleScores().length === 0,
+            'Score and color remain available even when their intersection is empty');
+        d.getElementById('clear-color-filter').click();
+        assert(score(0).checked && sameIds(visibleScores(), [0]) && title() === '篩選條件(2)',
+            'Clearing color preserves score');
+        color('黃').click();
+        d.getElementById('clear-score-filter').click();
+        assert(color('黃').checked && sameIds(visibleScores(), [10]) && title() === '篩選條件(2)',
+            'Clearing scores preserves color');
+        d.getElementById('clear-color-filter').click();
+        score(0).click();
+        const sort = d.getElementById('sort_radio_first');
+        sort.checked = true;
+        sort.dispatchEvent(new w.Event('change', { bubbles: true }));
+        assert(sameIds(visibleScores(), [0]), 'Sorting reapplies score filter');
+
+        setSeries([]);
+        d.getElementById('clear-score-filter').click();
+        d.querySelector('input[name="selection-mode"][value="draw"]').click();
+        const selected = d.querySelector('.deck-card-wrapper[data-deck-id="' + fixtures[0].id + '"]');
+        selected.querySelector('img').click();
+        score(10).click();
+        assert(selected.style.display === 'none' && d.getElementById('source-count-1').textContent.includes('1副'),
+            'Filtering preserves hidden selected deck');
+        d.getElementById('draw-count').value = '1';
+        d.getElementById('draw-repeat-count').value = '1';
+        d.getElementById('draw-decks-btn').click();
+        assert(d.getElementById('draw-result-decks').textContent.includes(fixtures[0].id),
+            'Draw includes hidden selected deck');
+
+        const originalExport = w.TierListImageExport;
+        const target = d.querySelector('.tier-list-surface');
+        setSeries([firstSeries]);
+        color('黃').click();
+        const originalVisibility = Array.from(target.querySelectorAll('.tier-row, .deck-card-wrapper'), function (element) {
+            return element.style.display;
+        });
+        const originalOrder = Array.from(target.querySelectorAll('.deck-card-wrapper'), function (element) {
+            return element.dataset.deckId;
+        });
+        let fullExport = null;
+        w.TierListImageExport = Object.assign({}, originalExport, {
+            waitForImagesReady: async function () {},
+            exportElementToPng: async function (node, options) {
+                const header = node.querySelector('.tier-export-header');
+                const date = header.querySelector('.export-header-date');
+                fullExport = {
+                    node: node,
+                    options: options,
+                    poster: header.style.backgroundImage,
+                    posterSize: w.getComputedStyle(header).backgroundSize,
+                    posterPosition: w.getComputedStyle(header).backgroundPosition,
+                    headerColor: w.getComputedStyle(header).backgroundColor,
+                    dateColor: w.getComputedStyle(date).color
+                };
+            }
+        });
+        await w.exportTierListImage();
+        assert(fullExport !== null, 'Full score table export completes');
+        assert(sameIds(Array.from(fullExport.node.querySelectorAll('.deck-card-wrapper'), function (element) {
+            return element.dataset.deckId;
+        }), fixtures.map(function (card) { return card.id; })), 'Full export includes every deck');
+        assert(Array.from(fullExport.node.querySelectorAll('.tier-row, .deck-card-wrapper')).every(function (element) {
+            return element.style.display !== 'none';
+        }), 'Full export restores hidden rows and decks');
+        assert(JSON.stringify(Array.from(fullExport.node.querySelectorAll('.deck-card-wrapper'), function (element) {
+            return element.dataset.deckId;
+        })) === JSON.stringify(originalOrder), 'Full export preserves current order');
+        assert(JSON.stringify(Array.from(target.querySelectorAll('.tier-row, .deck-card-wrapper'), function (element) {
+            return element.style.display;
+        })) === JSON.stringify(originalVisibility) && score(10).checked && color('黃').checked &&
+            series.value.includes(firstSeries), 'Full export preserves filters and visible page');
+        assert(d.getElementById('source-count-1').textContent.includes('1副'), 'Full export preserves deck selection');
+        assert(fullExport.options.backgroundColor === '#000' && fullExport.node.style.backgroundColor === 'rgb(0, 0, 0)' &&
+            fullExport.headerColor === 'rgb(0, 0, 0)', 'Full export uses black outer background');
+        assert(fullExport.poster.includes('https://i.postimg.cc/Hx72grCY/MIZUONI-poster.jpg') &&
+            fullExport.posterSize === 'auto 100%' && fullExport.posterPosition === '50% 50%',
+            'Full export uses centered, proportionally scaled remote poster');
+        assert(fullExport.node.querySelector('.export-header-qr') &&
+            fullExport.node.querySelector('.export-header-title').textContent === '' &&
+            fullExport.node.querySelector('.export-header-date') && fullExport.dateColor === 'rgb(255, 255, 255)',
+            'Full export retains QR and readable date without title text');
+
+        const originalAlert = w.alert;
+        let alertText = '';
+        let exportCalled = false;
+        w.alert = function (message) { alertText = message; };
+        w.TierListImageExport = Object.assign({}, originalExport, {
+            waitForImagesReady: async function () { throw new Error('test image failure'); },
+            exportElementToPng: async function () { exportCalled = true; }
+        });
+        await w.exportTierListImage();
+        assert(!exportCalled && alertText.includes('標題背景圖片載入失敗') &&
+            !d.getElementById('export-image-btn').disabled, 'Poster load failure is reported and restores controls');
+        w.alert = originalAlert;
+
+        let exported = null;
+        w.TierListImageExport = {
+            waitForImagesReady: async function () {},
+            buildTimestampSuffix: function () { return 'test'; },
+            exportElementToPng: async function (node) { exported = node; }
+        };
+        d.getElementById('export-selection-btn').click();
+        await waitFor(function () { return d.getElementById('export-title-dialog').open; }, 'filter export dialog');
+        d.getElementById('export-title-dialog').close('confirm-no-header');
+        await waitFor(function () { return exported !== null; }, 'filtered selection export');
+        const exportedCard = exported.querySelector('.deck-card-wrapper[data-deck-id="' + fixtures[0].id + '"]');
+        assert(exportedCard && exportedCard.style.display !== 'none' &&
+            exportedCard.closest('.tier-row').style.display !== 'none', 'Export includes hidden selected deck');
+        w.TierListImageExport = originalExport;
+
+        d.getElementById('clear-selection-btn').click();
+        setSeries([]);
+        d.getElementById('clear-color-filter').click();
+        d.getElementById('clear-score-filter').click();
+        allCards.splice(0, allCards.length, ...cards);
+        w.renderCards(allCards);
+        w.dispatchEvent(new w.CustomEvent('tierlist:ready', {
+            detail: { cards: allCards, seriesIndexes: seriesData.indexes }
+        }));
+        scores.dispatchEvent(new w.Event('change', { bubbles: true }));
+    }
+
     try {
         const frame = document.getElementById('app');
         await waitFor(function () {
@@ -36,6 +219,29 @@
                 frame.contentDocument.getElementById('selection-status') &&
                 frame.contentDocument.getElementById('selection-status').textContent.includes('資料載入完成');
         }, 'page initialization');
+        const oldCollapseState = frame.contentWindow.localStorage.getItem('ua-tierlist-filter-collapsed');
+        try {
+            frame.contentWindow.localStorage.setItem('ua-tierlist-filter-collapsed', '0');
+            assert(frame.contentDocument.getElementById('toggle-filter-section').getAttribute('aria-expanded') === 'false',
+                'Filter starts collapsed');
+            frame.contentDocument.getElementById('toggle-filter-section').click();
+            assert(frame.contentDocument.getElementById('toggle-filter-section').getAttribute('aria-expanded') === 'true',
+                'Filter can expand');
+            await new Promise(function (resolve) {
+                frame.addEventListener('load', resolve, { once: true });
+                frame.contentWindow.location.reload();
+            });
+            await waitFor(function () {
+                return frame.contentDocument.getElementById('selection-status').textContent.includes('資料載入完成');
+            }, 'page reload');
+            assert(frame.contentDocument.getElementById('toggle-filter-section').getAttribute('aria-expanded') === 'false',
+                'Filter reloads collapsed despite saved state');
+            assert(frame.contentWindow.localStorage.getItem('ua-tierlist-filter-collapsed') === '0',
+                'Filter does not rewrite saved state');
+        } finally {
+            if (oldCollapseState === null) frame.contentWindow.localStorage.removeItem('ua-tierlist-filter-collapsed');
+            else frame.contentWindow.localStorage.setItem('ua-tierlist-filter-collapsed', oldCollapseState);
+        }
         const w = frame.contentWindow;
         const d = frame.contentDocument;
         const cards = w.eval('allCards').slice();
@@ -55,6 +261,7 @@
             return true;
         };
         assert(cards.length >= 101, 'Current cards available');
+        await testScoreFilters(w, d, cards, seriesData);
 
         const lengths = [];
         for (const count of [1, 99, 100, 101, cards.length]) {

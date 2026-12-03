@@ -1,16 +1,16 @@
 <link rel="icon" href="data:,">
 <div class="tier-list-container">
-  <div class="filter-section is-expanded" id="filter-section">
+  <div class="filter-section is-collapsed" id="filter-section">
     <div class="filter-header">
+      <span id="filter-condition-count" class="filter-header-title">篩選條件(0)</span>
       <button
         type="button"
         id="toggle-filter-section"
         class="filter-toggle-btn"
-        aria-expanded="true"
+        aria-expanded="false"
         aria-controls="filter-section-content"
       >
-        <span class="toggle-title">篩選條件</span>
-        <span class="toggle-state">收合</span>
+        <span class="toggle-state">展開</span>
         <span class="toggle-icon" aria-hidden="true">▾</span>
       </button>
     </div>
@@ -19,6 +19,23 @@
         <div class="filter-item series-filter-item">
           <label for="series-filter" class="filter-title">系列篩選：</label>
           <div id="series-filter"></div>
+        </div>
+        <div class="filter-item score-filter-item">
+          <span id="score-filter-title" class="filter-title">分數篩選：</span>
+          <div id="score-checkboxes" class="score-filter-group" role="group" aria-labelledby="score-filter-title">
+            <label class="score-option"><input type="checkbox" value="0"><span>0分</span></label>
+            <label class="score-option"><input type="checkbox" value="1"><span>1分</span></label>
+            <label class="score-option"><input type="checkbox" value="2"><span>2分</span></label>
+            <label class="score-option"><input type="checkbox" value="3"><span>3分</span></label>
+            <label class="score-option"><input type="checkbox" value="4"><span>4分</span></label>
+            <label class="score-option"><input type="checkbox" value="5"><span>5分</span></label>
+            <label class="score-option"><input type="checkbox" value="6"><span>6分</span></label>
+            <label class="score-option"><input type="checkbox" value="7"><span>7分</span></label>
+            <label class="score-option"><input type="checkbox" value="8"><span>8分</span></label>
+            <label class="score-option"><input type="checkbox" value="9"><span>9分</span></label>
+            <label class="score-option"><input type="checkbox" value="10"><span>10分</span></label>
+            <button type="button" id="clear-score-filter" class="clear-filter-btn">清除分數</button>
+          </div>
         </div>
         <div class="filter-item color-filter-item">
           <label for="color-checkboxes" class="filter-title">顏色篩選：</label>

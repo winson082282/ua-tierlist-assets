@@ -165,6 +165,17 @@ function updateColorAvailability(selectedSeries) {
     });
 }
 
+function updateScoreAvailability(selectedSeries) {
+    const availableScores = new Set(allCards
+        .filter(c => selectedSeries.length === 0 || selectedSeries.includes(c.series))
+        .map(c => String(c.score)));
+    document.querySelectorAll('#score-checkboxes input[type="checkbox"]').forEach(cb => {
+        const isAvailable = availableScores.has(cb.value);
+        if (!isAvailable) cb.checked = false;
+        cb.disabled = !isAvailable;
+    });
+}
+
 let seriesFilterEl = null;
 let bootstrapDone = false;
 let syncFilterSpacerHeight = null;
@@ -252,8 +263,6 @@ function setupFilterSectionToggle() {
     const toggleState = toggleBtn ? toggleBtn.querySelector('.toggle-state') : null;
     if (!filterSection || !toggleBtn) return;
 
-    const storageKey = 'ua-tierlist-filter-collapsed';
-
     function applyFilterCollapseState(collapsed) {
         filterSection.classList.toggle('is-collapsed', collapsed);
         filterSection.classList.toggle('is-expanded', !collapsed);
@@ -261,23 +270,12 @@ function setupFilterSectionToggle() {
         if (toggleState) toggleState.textContent = collapsed ? '展開' : '收合';
     }
 
-    let initialCollapsed = false;
-    try {
-        initialCollapsed = localStorage.getItem(storageKey) === '1';
-    } catch (err) {
-        initialCollapsed = false;
-    }
-    applyFilterCollapseState(initialCollapsed);
+    applyFilterCollapseState(true);
 
     toggleBtn.addEventListener('click', function () {
         const collapsed = !filterSection.classList.contains('is-collapsed');
         applyFilterCollapseState(collapsed);
         if (syncFilterSpacerHeight) syncFilterSpacerHeight();
-        try {
-            localStorage.setItem(storageKey, collapsed ? '1' : '0');
-        } catch (err) {
-            // 忽略 localStorage 不可用情況
-        }
     });
 }
 
@@ -408,16 +406,35 @@ function bootstrapTierList() {
 
     seriesFilterEl = document.getElementById('series-filter');
 
-    // 「清除選取」按鈕：只取消顏色 checkbox 勾選，不影響系列篩選
-    const clearColorBtn = document.getElementById('clear-color-filter');
-    if (clearColorBtn) {
-        clearColorBtn.addEventListener('click', function () {
-            document.querySelectorAll('#color-checkboxes input[type="checkbox"]').forEach(cb => cb.checked = false);
-            const selectedSeries = getSeriesFilterValues();
+    let cardsLoaded = false;
+
+    function triggerFilter() {
+        const selectedSeries = getSeriesFilterValues();
+        if (cardsLoaded) {
             updateColorAvailability(selectedSeries);
-            filterCards(selectedSeries, []);
-        });
+            updateScoreAvailability(selectedSeries);
+        }
+        const selectedColors = Array.from(document.querySelectorAll('#color-checkboxes input[type="checkbox"]:checked')).map(i => i.value);
+        const selectedScores = Array.from(document.querySelectorAll('#score-checkboxes input[type="checkbox"]:checked')).map(i => i.value);
+        const title = document.getElementById('filter-condition-count');
+        if (title) {
+            const count = selectedSeries.length + selectedColors.length + selectedScores.length;
+            title.textContent = '篩選條件(' + count + ')';
+        }
+        filterCards(selectedSeries, selectedColors, selectedScores);
     }
+
+    ['color', 'score'].forEach(function (type) {
+        const container = document.getElementById(type + '-checkboxes');
+        const clearButton = document.getElementById('clear-' + type + '-filter');
+        if (container) container.addEventListener('change', triggerFilter);
+        if (clearButton && container) {
+            clearButton.addEventListener('click', function () {
+                container.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+                triggerFilter();
+            });
+        }
+    });
 
     // 「匯出圖片」按鈕：將目前畫面的分數表（含篩選結果）匯出成 PNG 圖片
     const exportImageBtn = document.getElementById('export-image-btn');
@@ -439,6 +456,7 @@ function bootstrapTierList() {
     ])
     .then(function ([seriesData, cards]) {
             allCards = cards;
+            cardsLoaded = true;
             setLoadingText('正在繪製分數表...');
             renderCards(allCards);
             setLoadingText('正在初始化篩選器...');
@@ -448,21 +466,7 @@ function bootstrapTierList() {
             }));
             if (syncFilterSpacerHeight) syncFilterSpacerHeight();
 
-            // 統一的篩選觸發函式：分類篩選與顏色篩選共用
-            function triggerFilter() {
-                const selectedSeries = getSeriesFilterValues();
-                updateColorAvailability(selectedSeries);
-                const selectedColors = Array.from(document.querySelectorAll('#color-checkboxes input[type="checkbox"]:checked')).map(i => i.value);
-                filterCards(selectedSeries, selectedColors);
-            }
-
-            // 初次載入時，依當下系列選取狀態同步一次顏色可用性
-            updateColorAvailability(getSeriesFilterValues());
-
             if (seriesFilterEl) seriesFilterEl.addEventListener('change', triggerFilter);
-            // 監聽 checkbox 容器的變更（事件代理）
-            const colorContainer = document.getElementById('color-checkboxes');
-            if (colorContainer) colorContainer.addEventListener('change', triggerFilter);
 
             // 排序方式／異動優先切換（事件代理）：重繪分數表後需重新套用目前的篩選狀態
             const sortRadioGroup = document.getElementById('sort-radio-group');
@@ -685,7 +689,7 @@ function renderCards(cards) {
     let html = '';
 
     scores.forEach((score, scoreIndex) => {
-        html += `<div class="tier-row rank-${score}">`;
+        html += `<div class="tier-row rank-${score}" data-score="${score}">`;
         html += `  <div class="tier-label"><span>${score}分</span>`;
         html += `    <div class="tier-row-actions" data-html2canvas-ignore="true">`;
         html += `      <button type="button" class="tier-select-all" data-score="${score}">全選</button>`;
@@ -747,10 +751,11 @@ function escapeHtmlAttribute(value) {
         .replace(/>/g, '&gt;');
 }
 
-// --- 篩選邏輯（支援系列篩選 + 顏色篩選） ---
-function filterCards(selectedSeries, selectedColors) {
+// --- 篩選邏輯（系列、顏色和分數） ---
+function filterCards(selectedSeries, selectedColors, selectedScores) {
     const hasSeries = selectedSeries && selectedSeries.length > 0;
     const hasColor = selectedColors && selectedColors.length > 0;
+    const hasScore = selectedScores && selectedScores.length > 0;
 
     // 遍歷所有卡片 wrapper，先重置 display
     document.querySelectorAll('.deck-card-wrapper').forEach(wrapper => {
@@ -760,14 +765,12 @@ function filterCards(selectedSeries, selectedColors) {
 
         const color = img.dataset.color || '';
         const series = img.dataset.series || '';
+        const score = wrapper.closest('.tier-row').dataset.score;
 
-        // 系列篩選元件條件
         const seriesMatch = !hasSeries || selectedSeries.includes(series);
         const colorMatch = !hasColor || selectedColors.includes(color);
-        const seriesFilterPass = seriesMatch && colorMatch;
-
-        // 根據系列篩選條件決定 wrapper 是否顯示
-        wrapper.style.display = seriesFilterPass ? '' : 'none';
+        const scoreMatch = !hasScore || selectedScores.includes(score);
+        wrapper.style.display = seriesMatch && colorMatch && scoreMatch ? '' : 'none';
     });
 
     // 隱藏空的級距行
@@ -777,7 +780,7 @@ function filterCards(selectedSeries, selectedColors) {
     });
 }
 
-// --- 匯出目前畫面的分數表為 PNG 圖片 ---
+// --- 匯出完整分數表為 PNG 圖片 ---
 async function exportTierListImage() {
     const target = document.querySelector('.tier-list-surface');
     const btn = document.getElementById('export-image-btn');
@@ -817,13 +820,28 @@ async function exportTierListImage() {
         exportNode.style.left = '-10000px';
         exportNode.style.top = '0';
         exportNode.style.width = target.getBoundingClientRect().width + 'px';
-        exportNode.style.backgroundColor = '#faf6f0';
+        exportNode.style.backgroundColor = '#000';
+        exportNode.querySelectorAll('.tier-row, .deck-card-wrapper').forEach(function (element) {
+            element.style.display = '';
+        });
 
         const qrText = window.location.href.split('?')[0];
         const header = window.TierListImageExport.buildExportHeader({
-            title: '水鬼遠征隊 特殊賽分數表',
             qrText: qrText
         });
+        const posterUrl = 'https://i.postimg.cc/Hx72grCY/MIZUONI-poster.jpg';
+        const posterContainer = document.createElement('div');
+        const posterImage = document.createElement('img');
+        posterImage.crossOrigin = 'anonymous';
+        posterImage.src = posterUrl;
+        posterContainer.appendChild(posterImage);
+        try {
+            await window.TierListImageExport.waitForImagesReady(posterContainer);
+        } catch (error) {
+            throw new Error('標題背景圖片載入失敗，請檢查圖片網址或跨來源設定。');
+        }
+        header.classList.add('tier-export-header');
+        header.style.backgroundImage = 'url("' + posterUrl + '")';
         exportNode.insertBefore(header, exportNode.firstChild);
 
         document.body.appendChild(exportNode);
@@ -832,11 +850,11 @@ async function exportTierListImage() {
         const timestamp = window.TierListImageExport.buildTimestampSuffix();
         await window.TierListImageExport.exportElementToPng(exportNode, {
             filename: `水鬼遠征隊_特殊賽分數表_${timestamp}.png`,
-            backgroundColor: '#faf6f0'
+            backgroundColor: '#000'
         });
     } catch (err) {
         console.error('匯出圖片失敗：', err);
-        alert('匯出圖片失敗，請稍後再試。');
+        alert('匯出圖片失敗：' + err.message);
     } finally {
         if (exportNode && exportNode.parentNode) {
             exportNode.parentNode.removeChild(exportNode);

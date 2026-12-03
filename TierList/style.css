@@ -198,6 +198,8 @@ body {
     right: 0;
     z-index: 20;
     width: min(calc(100vw - 40px), 1400px);
+    max-height: calc(100vh - var(--filter-top-offset) - 12px);
+    overflow-y: auto;
     margin: 0 auto;
     box-sizing: border-box;
     margin-bottom: 0;
@@ -253,13 +255,9 @@ body {
     border-color: var(--accent-1);
 }
 
-.toggle-title {
+.filter-header-title {
     color: var(--text-main);
     font-weight: 600;
-}
-
-.filter-toggle-btn:hover .toggle-title {
-    color: #fff;
 }
 
 .toggle-state {
@@ -271,14 +269,14 @@ body {
     font-size: 0.75rem;
     line-height: 1;
     transform-origin: center;
-    transition: transform 0.22s ease;
+    transition: transform 0.15s ease;
 }
 
 .filter-content {
     max-height: 1000px;
     opacity: 1;
     overflow: visible;
-    transition: max-height 0.28s ease, opacity 0.2s ease;
+    transition: max-height 0.15s ease, opacity 0.15s ease;
 }
 
 #filter-section.is-collapsed .filter-header {
@@ -433,7 +431,8 @@ body {
 /* =========================
    顏色篩選與操作按鈕
 ========================= */
-.color-filter-group {
+.color-filter-group,
+.score-filter-group {
     display: flex;
     width: 100%;
     align-items: center;
@@ -442,7 +441,8 @@ body {
     overflow: visible;
 }
 
-.color-option {
+.color-option,
+.score-option {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -460,11 +460,13 @@ body {
     transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 
-.color-option:hover {
+.color-option:hover,
+.score-option:hover {
     transform: translateY(-1px);
 }
 
-.color-option input[type="checkbox"] {
+.color-option input[type="checkbox"],
+.score-option input[type="checkbox"] {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -476,8 +478,25 @@ body {
     border: 0;
 }
 
-.color-option span {
+.color-option span,
+.score-option span {
     pointer-events: none;
+}
+
+.score-option {
+    background: rgba(255, 255, 255, 0.7);
+    border-color: rgba(93, 74, 56, 0.2);
+}
+
+.score-option:has(input:checked) {
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent-2), var(--accent-3));
+    border-color: var(--accent-1);
+}
+
+.score-option:has(input:focus-visible) {
+    outline: 2px solid var(--accent-1);
+    outline-offset: 2px;
 }
 
 /* 未選中 */
@@ -543,7 +562,8 @@ body {
 }
 
 /* 不可用狀態 */
-.color-option:has(input:disabled) {
+.color-option:has(input:disabled),
+.score-option:has(input:disabled) {
     opacity: 0.35;
     filter: grayscale(0.6);
     cursor: not-allowed;
@@ -679,6 +699,18 @@ body {
     border: 1px solid rgba(255, 255, 255, 0.7);
     border-radius: 16px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.export-header.tier-export-header {
+    background-color: #000;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: auto 100%;
+}
+
+.export-header.tier-export-header .export-header-date {
+    color: #fff;
+    opacity: 1;
 }
 
 .tier-rows {
