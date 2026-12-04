@@ -92,11 +92,15 @@
             throw new Error('圖片匯出元件尚未載入。');
         }
 
-        const canvas = await window.html2canvas(target, {
+        const renderOptions = {
             useCORS: true,
             backgroundColor: options.backgroundColor,
             scale: 1.3
-        });
+        };
+        if (options.windowWidth !== undefined) {
+            renderOptions.windowWidth = options.windowWidth;
+        }
+        const canvas = await window.html2canvas(target, renderOptions);
         const link = document.createElement('a');
         link.download = options.filename;
         link.href = canvas.toDataURL('image/jpeg', 0.9);

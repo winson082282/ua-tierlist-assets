@@ -786,6 +786,7 @@ async function exportTierListImage() {
     const btn = document.getElementById('export-image-btn');
     if (!target || !btn) return;
 
+    const exportWidth = 1400;
     const originalText = btn.textContent;
     const lazyImages = Array.from(target.querySelectorAll('img[loading="lazy"]'));
     btn.disabled = true;
@@ -819,7 +820,8 @@ async function exportTierListImage() {
         exportNode.style.position = 'fixed';
         exportNode.style.left = '-10000px';
         exportNode.style.top = '0';
-        exportNode.style.width = target.getBoundingClientRect().width + 'px';
+        exportNode.style.width = exportWidth + 'px';
+        exportNode.style.boxSizing = 'border-box';
         exportNode.style.backgroundColor = '#000';
         exportNode.querySelectorAll('.tier-row, .deck-card-wrapper').forEach(function (element) {
             element.style.display = '';
@@ -830,7 +832,7 @@ async function exportTierListImage() {
             qrText: qrText
         });
         
-        const posterUrl = 'https://i.postimg.cc/7PVD0L2h/MIZUONI-poster.jpg';
+        const posterUrl = 'https://i.postimg.cc/YS61fSmm/MIZUONI-poster-removeback.png';
         header.classList.add('tier-export-header');
         const posterContainer = document.createElement('div');
         const posterImage = document.createElement('img');
@@ -851,7 +853,8 @@ async function exportTierListImage() {
         const timestamp = window.TierListImageExport.buildTimestampSuffix();
         await window.TierListImageExport.exportElementToJpg(exportNode, {
             filename: `水鬼遠征隊_特殊賽分數表_${timestamp}.jpg`,
-            backgroundColor: '#000'
+            backgroundColor: '#000',
+            windowWidth: exportWidth
         });
     } catch (err) {
         console.error('匯出圖片失敗：', err);
