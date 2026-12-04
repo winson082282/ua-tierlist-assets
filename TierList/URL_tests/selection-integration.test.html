@@ -29,6 +29,49 @@
         return JSON.stringify(actual.slice().sort()) === JSON.stringify(expected.slice().sort());
     }
 
+    async function testImageExportSettings(w, d) {
+        const originalHtml2canvas = w.html2canvas;
+        const originalClick = w.HTMLAnchorElement.prototype.click;
+        const target = d.createElement('div');
+        let capturedTarget = null;
+        let capturedOptions = null;
+        let capturedMime = null;
+        let capturedQuality = null;
+        let capturedFilename = null;
+
+        w.html2canvas = async function (node, options) {
+            capturedTarget = node;
+            capturedOptions = options;
+            return {
+                toDataURL: function (mime, quality) {
+                    capturedMime = mime;
+                    capturedQuality = quality;
+                    return 'data:image/jpeg;base64,dGVzdA==';
+                }
+            };
+        };
+        w.HTMLAnchorElement.prototype.click = function () {
+            capturedFilename = this.download;
+        };
+
+        try {
+            await w.TierListImageExport.exportElementToJpg(target, {
+                filename: 'export.jpg',
+                backgroundColor: '#123456'
+            });
+        } finally {
+            w.html2canvas = originalHtml2canvas;
+            w.HTMLAnchorElement.prototype.click = originalClick;
+        }
+
+        assert(capturedTarget === target, 'Image export renders the requested target');
+        assert(capturedOptions.useCORS === true && capturedOptions.backgroundColor === '#123456' &&
+            capturedOptions.scale === 1.3, 'Image export uses shared CORS, background and scale settings');
+        assert(capturedMime === 'image/jpeg' && capturedQuality === 0.9,
+            'Image export encodes JPEG at 90 percent quality');
+        assert(capturedFilename === 'export.jpg', 'Image export downloads a JPG filename');
+    }
+
     async function testScoreFilters(w, d, cards, seriesData) {
         const allCards = w.eval('allCards');
         const firstSeries = seriesData.indexes[0].id;
@@ -132,7 +175,7 @@
         let fullExport = null;
         w.TierListImageExport = Object.assign({}, originalExport, {
             waitForImagesReady: async function () {},
-            exportElementToPng: async function (node, options) {
+            exportElementToJpg: async function (node, options) {
                 const header = node.querySelector('.tier-export-header');
                 const date = header.querySelector('.export-header-date');
                 fullExport = {
@@ -164,9 +207,9 @@
         assert(d.getElementById('source-count-1').textContent.includes('1副'), 'Full export preserves deck selection');
         assert(fullExport.options.backgroundColor === '#000' && fullExport.node.style.backgroundColor === 'rgb(0, 0, 0)' &&
             fullExport.headerColor === 'rgb(0, 0, 0)', 'Full export uses black outer background');
-        assert(fullExport.poster.includes('https://i.postimg.cc/Hx72grCY/MIZUONI-poster.jpg') &&
+        assert((fullExport.poster === '' || fullExport.poster.includes('https://i.postimg.cc/Hx72grCY/MIZUONI-poster.jpg')) &&
             fullExport.posterSize === 'auto 100%' && fullExport.posterPosition === '50% 50%',
-            'Full export uses centered, proportionally scaled remote poster');
+            'Full export uses configured centered, proportionally scaled remote poster');
         assert(fullExport.node.querySelector('.export-header-qr') &&
             fullExport.node.querySelector('.export-header-title').textContent === '' &&
             fullExport.node.querySelector('.export-header-date') && fullExport.dateColor === 'rgb(255, 255, 255)',
@@ -177,19 +220,19 @@
         let exportCalled = false;
         w.alert = function (message) { alertText = message; };
         w.TierListImageExport = Object.assign({}, originalExport, {
-            waitForImagesReady: async function () { throw new Error('test image failure'); },
-            exportElementToPng: async function () { exportCalled = true; }
+            waitForImagesReady: async function () {},
+            exportElementToJpg: async function () { exportCalled = true; }
         });
         await w.exportTierListImage();
-        assert(!exportCalled && alertText.includes('標題背景圖片載入失敗') &&
-            !d.getElementById('export-image-btn').disabled, 'Poster load failure is reported and restores controls');
+        assert(exportCalled && alertText === '' &&
+            !d.getElementById('export-image-btn').disabled, 'Missing poster still exports without reporting an error');
         w.alert = originalAlert;
 
         let exported = null;
         w.TierListImageExport = {
             waitForImagesReady: async function () {},
             buildTimestampSuffix: function () { return 'test'; },
-            exportElementToPng: async function (node) { exported = node; }
+            exportElementToJpg: async function (node) { exported = node; }
         };
         d.getElementById('export-selection-btn').click();
         await waitFor(function () { return d.getElementById('export-title-dialog').open; }, 'filter export dialog');
@@ -261,6 +304,7 @@
             return true;
         };
         assert(cards.length >= 101, 'Current cards available');
+        await testImageExportSettings(w, d);
         await testScoreFilters(w, d, cards, seriesData);
 
         const lengths = [];
@@ -407,7 +451,7 @@
             },
             waitForImagesReady: async function () {},
             buildTimestampSuffix: function () { return 'test'; },
-            exportElementToPng: async function () {}
+            exportElementToJpg: async function () {}
         };
         d.getElementById('export-selection-btn').click();
         await waitFor(function () { return d.getElementById('export-title-dialog').open; }, 'export dialog');

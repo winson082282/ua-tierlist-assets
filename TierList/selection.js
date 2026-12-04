@@ -861,7 +861,7 @@
         button.textContent = '匯出中...';
         document.body.appendChild(exportNode);
         try {
-            if (!window.TierListImageExport || typeof window.TierListImageExport.exportElementToPng !== 'function') {
+            if (!window.TierListImageExport || typeof window.TierListImageExport.exportElementToJpg !== 'function') {
                 throw new Error('圖片匯出元件尚未載入。');
             }
             if (!hideHeader) {
@@ -871,8 +871,8 @@
             }
 
             await window.TierListImageExport.waitForImagesReady(exportNode);
-            const filename = sanitizeFilenameTitle(title) + '_' + window.TierListImageExport.buildTimestampSuffix() + '.png';
-            await window.TierListImageExport.exportElementToPng(exportNode, {
+            const filename = sanitizeFilenameTitle(title) + '_' + window.TierListImageExport.buildTimestampSuffix() + '.jpg';
+            await window.TierListImageExport.exportElementToJpg(exportNode, {
                 filename: filename,
                 backgroundColor: '#faf6f0'
             });

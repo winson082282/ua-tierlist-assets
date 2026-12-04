@@ -86,7 +86,7 @@
         return header;
     }
 
-    async function exportElementToPng(target, options) {
+    async function exportElementToJpg(target, options) {
         if (!target) throw new Error('圖片匯出目標不存在。');
         if (typeof window.html2canvas !== 'function') {
             throw new Error('圖片匯出元件尚未載入。');
@@ -95,11 +95,11 @@
         const canvas = await window.html2canvas(target, {
             useCORS: true,
             backgroundColor: options.backgroundColor,
-            scale: 2
+            scale: 1.3
         });
         const link = document.createElement('a');
         link.download = options.filename;
-        link.href = canvas.toDataURL('image/png');
+        link.href = canvas.toDataURL('image/jpeg', 0.9);
         document.body.appendChild(link);
         try {
             link.click();
@@ -109,7 +109,8 @@
     }
 
     window.TierListImageExport = {
-        exportElementToPng: exportElementToPng,
+        exportElementToJpg: exportElementToJpg,
+        exportElementToPng: exportElementToJpg,
         buildTimestampSuffix: buildTimestampSuffix,
         buildDisplayDate: buildDisplayDate,
         waitForImagesReady: waitForImagesReady,

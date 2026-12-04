@@ -436,7 +436,7 @@ function bootstrapTierList() {
         }
     });
 
-    // 「匯出圖片」按鈕：將目前畫面的分數表（含篩選結果）匯出成 PNG 圖片
+    // 「匯出圖片」按鈕：將目前畫面的分數表（含篩選結果）匯出成 JPG 圖片
     const exportImageBtn = document.getElementById('export-image-btn');
     if (exportImageBtn) {
         exportImageBtn.addEventListener('click', exportTierListImage);
@@ -780,7 +780,7 @@ function filterCards(selectedSeries, selectedColors, selectedScores) {
     });
 }
 
-// --- 匯出完整分數表為 PNG 圖片 ---
+// --- 匯出完整分數表為 JPG 圖片 ---
 async function exportTierListImage() {
     const target = document.querySelector('.tier-list-surface');
     const btn = document.getElementById('export-image-btn');
@@ -807,7 +807,7 @@ async function exportTierListImage() {
         });
         btn.textContent = '匯出中...';
 
-        if (!window.TierListImageExport || typeof window.TierListImageExport.exportElementToPng !== 'function') {
+        if (!window.TierListImageExport || typeof window.TierListImageExport.exportElementToJpg !== 'function') {
             throw new Error('圖片匯出元件尚未載入。');
         }
 
@@ -829,7 +829,9 @@ async function exportTierListImage() {
         const header = window.TierListImageExport.buildExportHeader({
             qrText: qrText
         });
-        const posterUrl = 'https://i.postimg.cc/Hx72grCY/MIZUONI-poster.jpg';
+        
+        const posterUrl = 'https://i.postimg.cc/7PVD0L2h/MIZUONI-poster.jpg';
+        header.classList.add('tier-export-header');
         const posterContainer = document.createElement('div');
         const posterImage = document.createElement('img');
         posterImage.crossOrigin = 'anonymous';
@@ -837,19 +839,18 @@ async function exportTierListImage() {
         posterContainer.appendChild(posterImage);
         try {
             await window.TierListImageExport.waitForImagesReady(posterContainer);
+            header.style.backgroundImage = 'url("' + posterUrl + '")';
         } catch (error) {
-            throw new Error('標題背景圖片載入失敗，請檢查圖片網址或跨來源設定。');
+            console.warn('標題背景圖片載入失敗，將在沒有海報的狀態下繼續匯出。', error);
         }
-        header.classList.add('tier-export-header');
-        header.style.backgroundImage = 'url("' + posterUrl + '")';
         exportNode.insertBefore(header, exportNode.firstChild);
 
         document.body.appendChild(exportNode);
         await window.TierListImageExport.waitForImagesReady(exportNode);
 
         const timestamp = window.TierListImageExport.buildTimestampSuffix();
-        await window.TierListImageExport.exportElementToPng(exportNode, {
-            filename: `水鬼遠征隊_特殊賽分數表_${timestamp}.png`,
+        await window.TierListImageExport.exportElementToJpg(exportNode, {
+            filename: `水鬼遠征隊_特殊賽分數表_${timestamp}.jpg`,
             backgroundColor: '#000'
         });
     } catch (err) {
