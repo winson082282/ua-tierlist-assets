@@ -407,6 +407,24 @@
         };
         assert(cards.length >= 101, 'Current cards available');
         await testImageExportSettings(w, d);
+        const drawMode = d.querySelector('input[name="selection-mode"][value="draw"]');
+        const viewMode = d.querySelector('input[name="selection-mode"][value="view"]');
+        drawMode.click();
+        const selectedCard = d.querySelector('.deck-card');
+        selectedCard.querySelector('img').click();
+        assert(selectedCard.classList.contains('is-selected') &&
+            w.getComputedStyle(selectedCard).outlineStyle === 'solid',
+            'Selected deck has an outline in draw mode');
+        viewMode.click();
+        assert(selectedCard.classList.contains('is-selected') &&
+            w.getComputedStyle(selectedCard).outlineStyle === 'none',
+            'View mode hides the outline without clearing the selection');
+        drawMode.click();
+        assert(selectedCard.classList.contains('is-selected') &&
+            w.getComputedStyle(selectedCard).outlineStyle === 'solid',
+            'Returning to draw mode restores the selected deck outline');
+        d.getElementById('clear-selection-btn').click();
+        viewMode.click();
         await testScoreFilters(w, d, cards, seriesData);
         await testFixedTierExport(frame, w, d, cards, seriesData);
 

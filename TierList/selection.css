@@ -658,7 +658,7 @@
     white-space: nowrap;
 }
 
-.deck-card.is-selected {
+.selection-draw-mode .deck-card.is-selected {
     outline: 3px solid var(--accent-1);
     outline-offset: -3px;
 }
