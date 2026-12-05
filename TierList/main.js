@@ -389,7 +389,7 @@ function updateFilterHeader() {
         if (sortLabel) text += ' ｜ 依' + sortLabel.textContent.trim();
         if (sortLabel && diffPriority && diffPriority.checked) text += '（異動優先）';
     }
-    title.textContent = text;
+    title.textContent = decodeDisplayText(text);
 }
 
 function initSeriesFilter(filterOptions) {
@@ -420,6 +420,8 @@ function bootstrapTierList() {
     hostContainerEl = detectHostContainer(tierListContainerEl);
     isBloggerHostMode = !!hostContainerEl;
 
+    // 供 style.css 僅在 Blogger 套用外層寬度與置中修正，不影響獨立頁面。
+    document.body.classList.toggle('tier-list-blogger-host', isBloggerHostMode);
     if (tierListContainerEl) {
         tierListContainerEl.classList.toggle('in-blogger-host', isBloggerHostMode);
     }

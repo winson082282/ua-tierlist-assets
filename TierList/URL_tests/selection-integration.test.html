@@ -449,6 +449,49 @@
         }
         const w = frame.contentWindow;
         const d = frame.contentDocument;
+        const container = d.querySelector('.tier-list-container');
+        const originalFrameWidth = frame.width;
+        const host = d.createElement('div');
+        const outer = d.createElement('div');
+        const postBody = d.createElement('div');
+        const navbar = d.createElement('div');
+        host.className = 'content';
+        outer.className = 'content-outer';
+        outer.style.maxWidth = '960px';
+        postBody.className = 'post-body entry-content';
+        navbar.style.height = '30px';
+        container.before(navbar);
+        container.before(host);
+        host.appendChild(outer);
+        outer.appendChild(postBody);
+        postBody.appendChild(container);
+        d.body.classList.add('tier-list-blogger-host');
+        try {
+            [430, 1000, 1600].forEach(function (width) {
+                frame.width = String(width);
+                const bodyStyle = w.getComputedStyle(d.body);
+                const availableWidth = d.body.clientWidth -
+                    parseFloat(bodyStyle.paddingLeft) - parseFloat(bodyStyle.paddingRight);
+                ['view', 'draw'].forEach(function (mode) {
+                    d.querySelector('input[name="selection-mode"][value="' + mode + '"]').click();
+                    const hostRect = host.getBoundingClientRect();
+                    const outerRect = outer.getBoundingClientRect();
+                    const containerRect = container.getBoundingClientRect();
+                    assert(Math.abs(hostRect.width - availableWidth) < 1 &&
+                        Math.abs(containerRect.width - Math.min(availableWidth, 960)) < 1 &&
+                        Math.abs(outerRect.left - hostRect.left - (hostRect.width - outerRect.width) / 2) < 1 &&
+                        Math.abs(hostRect.top - d.body.getBoundingClientRect().top - parseFloat(bodyStyle.paddingTop)) < 1,
+                        'Blogger host fills, centers and avoids a top gap in ' + mode + ' mode at ' + width + 'px');
+                });
+            });
+        } finally {
+            d.querySelector('input[name="selection-mode"][value="view"]').click();
+            host.before(container);
+            host.remove();
+            navbar.remove();
+            d.body.classList.remove('tier-list-blogger-host');
+            frame.width = originalFrameWidth;
+        }
         const filterTitle = d.getElementById('filter-condition-count');
         const filterToggle = d.getElementById('toggle-filter-section');
         const priority = d.getElementById('diff-priority-checkbox');
@@ -516,7 +559,6 @@
         const viewMode = d.querySelector('input[name="selection-mode"][value="view"]');
         drawMode.click();
         const actionButtons = Array.from(d.querySelectorAll('#source-1-inputs .selection-actions button'));
-        const originalFrameWidth = frame.width;
         function actionRows() {
             return actionButtons.map(function (button) { return button.getBoundingClientRect().top; });
         }

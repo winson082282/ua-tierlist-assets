@@ -895,7 +895,7 @@ function updateFilterHeader() {
         if (sortLabel) text += ' ｜ 依' + sortLabel.textContent.trim();
         if (sortLabel && diffPriority && diffPriority.checked) text += '（異動優先）';
     }
-    title.textContent = text;
+    title.textContent = decodeDisplayText(text);
 }
 
 function initSeriesFilter(filterOptions) {
@@ -926,6 +926,8 @@ function bootstrapTierList() {
     hostContainerEl = detectHostContainer(tierListContainerEl);
     isBloggerHostMode = !!hostContainerEl;
 
+    // 供 style.css 僅在 Blogger 套用外層寬度與置中修正，不影響獨立頁面。
+    document.body.classList.toggle('tier-list-blogger-host', isBloggerHostMode);
     if (tierListContainerEl) {
         tierListContainerEl.classList.toggle('in-blogger-host', isBloggerHostMode);
     }
@@ -2884,20 +2886,45 @@ async function exportTierListImage() {
     --rank-0-end: #6f6f6f;
 }
 
+/*
+  Blogger 行動版測試頁：https://mizuoni.blogspot.com/p/union-arena-tier-list-test.html?m=1
+  Blogger 行動版正式頁：https://mizuoni.blogspot.com/p/union-arena-tier-list.html?m=1
+  網路版使用同一網址的 ?m=0；以下是目前佈景主題的結構，換主題後須重新確認：
+  body > #navbar 與 body > .content 為同層；
+  .content > .content-outer > ... > .post-body.entry-content > .tier-list-container。
+  行動版的空白 #navbar 高 30px；body 改為 block 會多出這段頂端留白。
+  .content-outer 在行動版最大寬 960px；網路版實測寬 1500px，需在可用空間置中。
+  main.js 偵測 .post-body.entry-content 後才替 body 加上 tier-list-blogger-host。
+*/
 body {
     background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
     font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
     color: var(--text-main);
     margin: 0;
     padding: 20px;
+    /* Blogger 的空白導覽列與內容須並排，避免導覽列在頂端留白。 */
     display: flex;
     justify-content: center;
     min-height: 100vh;
 }
 
+/* Blogger 的內容是 body 的 flex 項目；填滿可用寬度，避免隱藏抽選面板時縮窄。 */
+.tier-list-blogger-host > .content {
+    flex: 1 1 100%;
+    min-width: 0;
+}
+
+/* Blogger 限制內容最大寬度時，仍須在外層空間置中。 */
+.tier-list-blogger-host > .content > .content-outer {
+    margin-left: auto;
+    margin-right: auto;
+}
+
 .tier-list-container {
     width: 100%;
     max-width: 1400px;
+    /* 獨立頁面與 Blogger 內容超過最大寬度時保持置中。 */
+    margin: 0 auto;
 }
 
 /* =========================
