@@ -729,6 +729,13 @@
         assert(!d.getElementById('draw-result').hidden, 'Multi-deck exact score draw succeeds');
         assert(d.getElementById('draw-result-decks').textContent.includes('該組總分：10'), 'Multi-deck exact score matches cap');
 
+        d.getElementById('draw-count').value = '3';
+        d.getElementById('draw-decks-btn').click();
+        let drawError = d.getElementById('selection-status').textContent;
+        assert(drawError.includes('抽選數量：3 副；') && !drawError.includes('我的牌組：')
+            && !drawError.includes('好友牌組'),
+            'Failed draw reports only the total when no friend is enabled');
+
         d.getElementById('draw-count').value = '1';
         scoreMatch.checked = false;
         d.getElementById('source-enabled-2').click();
@@ -744,6 +751,12 @@
         const friend2Url = new URL(baseUrl);
         friend2Url.searchParams.set('select', codec.encode([pair[1].id]));
         friendUrl2.value = friend2Url.href;
+        d.getElementById('source-draw-count-2').value = '2';
+        d.getElementById('draw-decks-btn').click();
+        drawError = d.getElementById('selection-status').textContent;
+        assert(drawError.includes('抽選數量：3 副（我的牌組：1 副、好友牌組1：2 副）')
+            && !drawError.includes('好友牌組2'),
+            'Failed draw reports only the enabled friend quota');
         d.getElementById('source-enabled-3').click();
         const friendUrl3 = d.getElementById('source-url-3');
         friendUrl3.value = '';
@@ -759,6 +772,20 @@
         d.getElementById('unique-colors').checked = false;
         d.getElementById('unique-series').checked = false;
         d.getElementById('unique-series-colors').checked = false;
+        d.getElementById('source-draw-count-3').value = '3';
+        d.getElementById('draw-decks-btn').click();
+        drawError = d.getElementById('selection-status').textContent;
+        assert(drawError.includes('抽選數量：6 副（我的牌組：1 副、好友牌組1：2 副、好友牌組2：3 副）'),
+            'Failed draw reports all enabled source quotas');
+        d.getElementById('source-enabled-2').click();
+        d.getElementById('draw-decks-btn').click();
+        drawError = d.getElementById('selection-status').textContent;
+        assert(drawError.includes('抽選數量：4 副（我的牌組：1 副、好友牌組2：3 副）')
+            && !drawError.includes('好友牌組1'),
+            'Failed draw reports friend 2 without disabled friend 1');
+        d.getElementById('source-enabled-2').click();
+        d.getElementById('source-draw-count-2').value = '1';
+        d.getElementById('source-draw-count-3').value = '1';
         d.getElementById('draw-decks-btn').click();
         assert(!d.getElementById('draw-result').hidden, 'Draw with both friend decks succeeds');
         assert(Array.from(d.querySelectorAll('.draw-result-sources'), function (label) {

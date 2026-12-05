@@ -3,7 +3,7 @@
 
     const SELECT_PARAM = 'select';
     const URL_WARNING_LENGTH = 1800;
-    const sourceLabels = ['我的牌組', '好友牌組 1', '好友牌組 2'];
+    const sourceLabels = ['我的牌組', '好友牌組1', '好友牌組2'];
     const elements = {};
     const cardsById = new Map();
     const selectedIds = new Set();
@@ -604,11 +604,19 @@
 
         const results = [];
         for (let index = 0; index < settings.repeat; index++) {
+            if (candidates.length < settings.totalCount) {
+                setMessage('候選牌組數量'+'(' + candidates.length + ')'+'必須大於或等於每組抽選數量(' + settings.totalCount + ')。', true);
+                return;
+            }
             const result = findRandomCombination(candidates, settings);
             if (!result) {
-                const scoreSettings = settings.totalCount > 1 ? '或「必定符合總分上限」設定' : '';
-                setMessage('第 ' + (index + 1) + ' 組抽選沒有符合條件的組合：不重複的候選牌組共 ' + candidates.length + ' 副'
-                    + '；請調整「牌組數量」、「總分上限」、「顏色與系列不重複限制」' + scoreSettings + '。', true);
+                const sourceCounts = settings.quotas.map(function (quota, sourceIndex) {
+                    return quota ? sourceLabels[sourceIndex] + '：' + quota + ' 副' : '';
+                }).filter(Boolean);
+                const sourceDetails = sourceCounts.length > 1 ? '（' + sourceCounts.join('、') + '）' : '';
+                setMessage('沒有符合條件的組合。候選牌組共 ' + candidates.length + ' 副(不重複)；'
+                    + '抽選數量：' + settings.totalCount + ' 副' + sourceDetails + '；'
+                    + '請調整設定「牌組數量」、「總分上限」、「顏色與系列不重複限制」或「必定符合總分上限」。', true);
                 elements.drawResult.hidden = true;
                 drawResult = [];
                 return;
