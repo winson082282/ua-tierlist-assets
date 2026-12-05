@@ -472,6 +472,30 @@
         const drawMode = d.querySelector('input[name="selection-mode"][value="draw"]');
         const viewMode = d.querySelector('input[name="selection-mode"][value="view"]');
         drawMode.click();
+        const actionButtons = Array.from(d.querySelectorAll('#source-1-inputs .selection-actions button'));
+        const originalFrameWidth = frame.width;
+        function actionRows() {
+            return actionButtons.map(function (button) { return button.getBoundingClientRect().top; });
+        }
+        try {
+            frame.width = '1000';
+            let rows = actionRows();
+            assert(rows.every(function (top) { return top === rows[0]; }), 'Wide source displays four actions on one row');
+            frame.width = '320';
+            rows = actionRows();
+            assert(rows[0] === rows[1] && rows[2] === rows[3] && rows[0] < rows[2],
+                'Narrow source displays two actions per row');
+            frame.width = '1000';
+            d.getElementById('source-enabled-2').click();
+            d.getElementById('source-enabled-3').click();
+            rows = actionRows();
+            assert(rows[0] === rows[1] && rows[2] === rows[3] && rows[0] < rows[2],
+                'Source beside friend decks displays two actions per row');
+        } finally {
+            if (d.getElementById('source-enabled-2').checked) d.getElementById('source-enabled-2').click();
+            if (d.getElementById('source-enabled-3').checked) d.getElementById('source-enabled-3').click();
+            frame.width = originalFrameWidth;
+        }
         const title = d.getElementById('selection-title');
         const intro = d.querySelector('.selection-intro');
         const status = d.getElementById('selection-status');

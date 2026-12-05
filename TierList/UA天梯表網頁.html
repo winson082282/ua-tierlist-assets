@@ -1,4 +1,5 @@
 <link rel="icon" href="data:,">
+<img src="https://i.postimg.cc/wjF6ypDx/MIZUONI-logo-300x300.jpg" alt="水鬼團 UA 天梯表" width="1200" height="630" style="display:none">
 <div class="tier-list-container">
   <div class="filter-section is-collapsed" id="filter-section">
     <div class="filter-header">
@@ -105,7 +106,7 @@
     </label>
   </div>
   <div class="tier-export-section">
-    <button type="button" id="export-image-btn" class="export-btn">📸 匯出分數表圖片</button>
+    <button type="button" id="export-image-btn" class="export-btn"><span aria-hidden="true">📸</span> 匯出分數表圖片</button>
   </div>
 
   <section id="selection-panel" class="selection-panel" aria-labelledby="selection-title" hidden>
@@ -183,7 +184,7 @@
     <section class="source-settings" aria-labelledby="source-settings-title">
       <div class="source-settings-heading">
         <h3 id="source-settings-title">抽選牌庫設定</h3>
-        <p>預設會從你的「已選牌組」中抽選；想跟朋友一起抽，只要勾選並貼上對方的分享網址，設定好數量就能開抽囉！</p>
+        <p>會從以下「已選牌組」中抽選；想跟朋友一起抽，只要勾選「加入好友牌組」並貼上對方的分享網址(或QR code)，設定好數量就能開抽！</p>
         <label class="selection-check">
           <input id="source-enabled-2" type="checkbox">
           <span>加入好友牌組1</span>
@@ -196,11 +197,12 @@
       <div class="source-grid">
         <div class="source-input" id="source-1-inputs">
           <h4>我的牌組</h4>
+          <p>以下牌組選好後可複製網址或匯出圖片保存(含QR code網址)，下次開啟網址會自動選好，省去重新選取的麻煩！</p>
           <div class="selection-actions">
-            <button type="button" id="select-all-decks-btn">全選牌組</button>
-            <button type="button" id="clear-selection-btn">清除已選</button>
-            <button type="button" id="share-selection-btn">複製選取牌組網址</button>
-            <button type="button" id="export-selection-btn">匯出選取牌組圖片</button>
+            <button type="button" id="select-all-decks-btn"><span aria-hidden="true">✅</span> 全選牌組</button>
+            <button type="button" id="clear-selection-btn"><span aria-hidden="true">🧹</span> 清除已選</button>
+            <button type="button" id="share-selection-btn"><span aria-hidden="true">🔗</span> 複製選取牌組網址</button>
+            <button type="button" id="export-selection-btn"><span aria-hidden="true">🖼️</span> 匯出選取牌組圖片</button>
           </div>
           <div class="source-statistics" aria-live="polite">
             <div class="source-count-heading">

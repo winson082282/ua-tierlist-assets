@@ -149,6 +149,12 @@
     filter: brightness(0.96);
 }
 
+#draw-decks-btn {
+    font-weight: 700;
+    background: linear-gradient(135deg, #aa3b16, #862d10);
+    border-color: #7e270f;
+}
+
 .selection-actions button:disabled,
 .source-qr-button:disabled,
 .randomizer-controls button:disabled,
@@ -402,6 +408,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
+    container: source-input / inline-size;
     min-width: 0;
     gap: 10px;
     margin-top: 0;
@@ -436,6 +443,12 @@
     grid-auto-rows: 1fr;
     align-items: stretch;
     gap: 8px;
+}
+
+@container source-input (width >= 600px) {
+    .source-input .selection-actions {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
 }
 
 .source-input .selection-actions button,
@@ -720,12 +733,6 @@
     .selection-heading {
         align-items: flex-start;
         flex-direction: column;
-    }
-
-    @media (max-width: 360px) {
-        .source-input .selection-actions {
-            grid-template-columns: minmax(0, 1fr);
-        }
     }
 
     .tier-row-actions {
