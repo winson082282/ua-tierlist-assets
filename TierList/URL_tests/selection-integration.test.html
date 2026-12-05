@@ -449,8 +449,51 @@
         }
         const w = frame.contentWindow;
         const d = frame.contentDocument;
+        const filterTitle = d.getElementById('filter-condition-count');
+        const filterToggle = d.getElementById('toggle-filter-section');
+        const priority = d.getElementById('diff-priority-checkbox');
+        assert(filterTitle.textContent === '篩選條件(0) ｜ 依[顏色排序]（異動優先）',
+            'Collapsed filter initially shows sorting and priority');
+        filterToggle.click();
+        const filterInputs = Array.from(d.querySelectorAll(
+            '#color-checkboxes input[type="checkbox"]:not(:disabled), #score-checkboxes input[type="checkbox"]:not(:disabled)'
+        )).slice(0, 4);
+        assert(filterInputs.length === 4, 'Four filter options are available');
+        filterInputs.forEach(function (input) { input.click(); });
+        assert(filterTitle.textContent === '篩選條件(4)', 'Expanded filter shows only the condition count');
+        filterToggle.click();
+        assert(filterTitle.textContent === '篩選條件(4) ｜ 依[顏色排序]（異動優先）',
+            'Collapsed filter shows count, sorting and priority');
+        priority.click();
+        assert(filterTitle.textContent === '篩選條件(4) ｜ 依[顏色排序]',
+            'Collapsed filter omits disabled priority');
+        [
+            ['first', '初彈排序'],
+            ['latest', '最新彈排序'],
+            ['latestPR', '最新彈排序(含點卡)']
+        ].forEach(function (item) {
+            d.querySelector('input[name="sort-mode"][value="' + item[0] + '"]').click();
+            assert(filterTitle.textContent === '篩選條件(4) ｜ 依[' + item[1] + ']',
+                'Collapsed filter updates sorting to ' + item[1]);
+        });
+        filterToggle.click();
+        priority.click();
+        d.getElementById('sort_radio_color').click();
+        assert(filterTitle.textContent === '篩選條件(4)', 'Expanded filter stays clean when sorting changes');
+        d.getElementById('clear-color-filter').click();
+        d.getElementById('clear-score-filter').click();
+        filterToggle.click();
+        assert(filterTitle.textContent === '篩選條件(0) ｜ 依[顏色排序]（異動優先）',
+            'Collapsed filter reflects cleared conditions');
         const cards = w.eval('allCards').slice();
         const seriesData = await w.loadSeriesFilterOptions();
+        const seriesFilter = d.getElementById('series-filter');
+        seriesFilter.setValue([cards[0].series]);
+        seriesFilter.dispatchEvent(new w.Event('change', { bubbles: true }));
+        assert(filterTitle.textContent === '篩選條件(1) ｜ 依[顏色排序]（異動優先）',
+            'Collapsed filter updates the count when the series changes');
+        seriesFilter.setValue([]);
+        seriesFilter.dispatchEvent(new w.Event('change', { bubbles: true }));
         const codec = w.SelectionCodec.create(seriesData.indexes);
         const baseUrl = w.location.href.split('?')[0];
         const base = d.createElement('base');

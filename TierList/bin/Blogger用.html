@@ -778,6 +778,7 @@ function setupFilterSectionToggle() {
         filterSection.classList.toggle('is-expanded', !collapsed);
         toggleBtn.setAttribute('aria-expanded', String(!collapsed));
         if (toggleState) toggleState.textContent = collapsed ? '展開' : '收合';
+        updateFilterHeader();
     }
 
     applyFilterCollapseState(true);
@@ -879,6 +880,24 @@ function getSeriesFilterValues() {
     return [currentValue];
 }
 
+function updateFilterHeader() {
+    const title = document.getElementById('filter-condition-count');
+    const filterSection = document.getElementById('filter-section');
+    if (!title || !filterSection) return;
+
+    const count = getSeriesFilterValues().length +
+        document.querySelectorAll('#color-checkboxes input[type="checkbox"]:checked, #score-checkboxes input[type="checkbox"]:checked').length;
+    let text = '篩選條件(' + count + ')';
+    if (filterSection.classList.contains('is-collapsed')) {
+        const selectedSort = document.querySelector('#sort-radio-group input[name="sort-mode"]:checked');
+        const sortLabel = selectedSort && selectedSort.closest('label').querySelector('span');
+        const diffPriority = document.getElementById('diff-priority-checkbox');
+        if (sortLabel) text += ' ｜ 依' + sortLabel.textContent.trim();
+        if (sortLabel && diffPriority && diffPriority.checked) text += '（異動優先）';
+    }
+    title.textContent = text;
+}
+
 function initSeriesFilter(filterOptions) {
     VirtualSelect.init({
         ele: '#series-filter',
@@ -926,12 +945,23 @@ function bootstrapTierList() {
         }
         const selectedColors = Array.from(document.querySelectorAll('#color-checkboxes input[type="checkbox"]:checked')).map(i => i.value);
         const selectedScores = Array.from(document.querySelectorAll('#score-checkboxes input[type="checkbox"]:checked')).map(i => i.value);
-        const title = document.getElementById('filter-condition-count');
-        if (title) {
-            const count = selectedSeries.length + selectedColors.length + selectedScores.length;
-            title.textContent = '篩選條件(' + count + ')';
-        }
+        updateFilterHeader();
         filterCards(selectedSeries, selectedColors, selectedScores);
+    }
+
+    const sortRadioGroup = document.getElementById('sort-radio-group');
+    if (sortRadioGroup) {
+        sortRadioGroup.addEventListener('change', function (e) {
+            if (e.target.id === 'diff-priority-checkbox') {
+                prioritizeDiffBadge = e.target.checked;
+            } else if (e.target.name === 'sort-mode') {
+                currentSortMode = e.target.value;
+            } else {
+                return;
+            }
+            if (cardsLoaded) renderCards(allCards);
+            triggerFilter();
+        });
     }
 
     ['color', 'score'].forEach(function (type) {
@@ -977,22 +1007,6 @@ function bootstrapTierList() {
             if (syncFilterSpacerHeight) syncFilterSpacerHeight();
 
             if (seriesFilterEl) seriesFilterEl.addEventListener('change', triggerFilter);
-
-            // 排序方式／異動優先切換（事件代理）：重繪分數表後需重新套用目前的篩選狀態
-            const sortRadioGroup = document.getElementById('sort-radio-group');
-            if (sortRadioGroup) {
-                sortRadioGroup.addEventListener('change', function (e) {
-                    if (e.target.id === 'diff-priority-checkbox') {
-                        prioritizeDiffBadge = e.target.checked;
-                    } else if (e.target.name === 'sort-mode') {
-                        currentSortMode = e.target.value;
-                    } else {
-                        return;
-                    }
-                    renderCards(allCards);
-                    triggerFilter();
-                });
-            }
 
             // 讓初始畫面和目前篩選狀態一致。
             setLoadingText('正在排列...');
@@ -3028,11 +3042,13 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     margin-bottom: 12px;
 }
 
 .filter-toggle-btn {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 8px;
     padding: 6px 12px;
