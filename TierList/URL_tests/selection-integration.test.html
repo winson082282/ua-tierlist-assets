@@ -73,6 +73,63 @@
         assert(capturedFilename === 'export.jpg', 'Image export downloads a JPG filename');
     }
 
+    async function testFailedImageExport(w, d) {
+        const target = d.createElement('div');
+        const loaded = d.createElement('img');
+        const fallback = d.createElement('img');
+        const failed = d.createElement('img');
+        const originalHtml2canvas = w.html2canvas;
+        const originalClick = w.HTMLAnchorElement.prototype.click;
+        let downloaded = false;
+        loaded.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+        fallback.onerror = function () {
+            fallback.onerror = null;
+            fallback.src = loaded.src;
+        };
+        fallback.src = 'data:image/png;base64,invalid';
+        failed.src = 'data:image/png;base64,invalid';
+        target.appendChild(loaded);
+        target.appendChild(fallback);
+        target.appendChild(failed);
+        d.body.appendChild(target);
+
+        w.html2canvas = async function (node) {
+            assert(node === target && loaded.naturalWidth > 0 && loaded.style.visibility !== 'hidden',
+                'Export retains successfully loaded images');
+            assert(fallback.naturalWidth > 0 && fallback.style.visibility !== 'hidden',
+                'Export retains an image loaded through its fallback');
+            assert(failed.style.visibility === 'hidden' && !failed.hasAttribute('src'),
+                'Export skips failed images without removing their layout space');
+            return { toDataURL: function () { return 'data:image/jpeg;base64,dGVzdA=='; } };
+        };
+        w.HTMLAnchorElement.prototype.click = function () { downloaded = true; };
+
+        try {
+            await w.TierListImageExport.waitForImagesReady(target);
+            await w.TierListImageExport.exportElementToJpg(target, {
+                filename: 'failed-image.jpg',
+                backgroundColor: '#fff'
+            });
+            assert(downloaded, 'Export downloads even when an image fails to load');
+        } finally {
+            target.remove();
+            w.html2canvas = originalHtml2canvas;
+            w.HTMLAnchorElement.prototype.click = originalClick;
+        }
+    }
+
+    async function testPendingTierImageTimeout(w, d) {
+        const pending = d.createElement('img');
+        pending.dataset.src = 'pending';
+        pending.dataset.loaded = 'true';
+        Object.defineProperty(pending, 'complete', { value: false });
+        const completed = await Promise.race([
+            w.waitForImageLoad(pending).then(function () { return true; }),
+            new Promise(function (resolve) { setTimeout(function () { resolve(false); }, 7000); })
+        ]);
+        assert(completed, 'Full export does not wait indefinitely for a pending image');
+    }
+
     async function testFixedTierExport(frame, w, d, cards, seriesData) {
         const originalWidth = frame.width;
         const originalHtml2canvas = w.html2canvas;
@@ -336,6 +393,9 @@
         };
         d.getElementById('export-selection-btn').click();
         await waitFor(function () { return d.getElementById('export-title-dialog').open; }, 'filter export dialog');
+        const dialogRect = d.getElementById('export-title-dialog').getBoundingClientRect();
+        assert(dialogRect.top >= 0 && dialogRect.top + dialogRect.height / 2 < w.innerHeight / 2,
+            'Export title dialog is positioned above the viewport center');
         d.getElementById('export-title-dialog').close('confirm-no-header');
         await waitFor(function () { return exported !== null; }, 'filtered selection export');
         const exportedCard = exported.querySelector('.deck-card-wrapper[data-deck-id="' + fixtures[0].id + '"]');
@@ -407,11 +467,40 @@
         };
         assert(cards.length >= 101, 'Current cards available');
         await testImageExportSettings(w, d);
+        await testFailedImageExport(w, d);
+        await testPendingTierImageTimeout(w, d);
         const drawMode = d.querySelector('input[name="selection-mode"][value="draw"]');
         const viewMode = d.querySelector('input[name="selection-mode"][value="view"]');
         drawMode.click();
+        const title = d.getElementById('selection-title');
+        const intro = d.querySelector('.selection-intro');
+        const status = d.getElementById('selection-status');
+        assert(title.textContent === '牌組抽選小幫手'
+            && intro.textContent === '不知道帶哪副牌出門，或跟朋友組隊拿不定主意？專為選擇困難玩家設計的隨機挑牌工具！'
+            && title.nextElementSibling === intro && intro.nextElementSibling === status,
+            'Draw helper title, introduction and status order');
+        assert(status.textContent === '點選牌組加入抽選，或用分數列的「全選／取消」快速選牌。',
+            'Draw mode gives clear selection instructions');
+        assert(d.getElementById('source-settings-title').textContent === '抽選牌庫設定', 'Deck settings title');
+        const sourceHeadingRect = d.getElementById('source-settings-title').getBoundingClientRect();
+        const sourceDescriptionRect = d.querySelector('.source-settings-heading > p').getBoundingClientRect();
+        const friendLabelRects = [2, 3].map(function (number) {
+            return d.getElementById('source-enabled-' + number).parentElement.getBoundingClientRect();
+        });
+        assert(sourceDescriptionRect.top >= sourceHeadingRect.bottom
+            && friendLabelRects.every(function (rect) { return rect.top >= sourceDescriptionRect.bottom; })
+            && friendLabelRects[0].top === friendLabelRects[1].top,
+            'Friend deck checkboxes share a row below the settings description');
+        assert([1, 2, 3].map(function (number) {
+            return d.querySelector('#source-' + number + '-inputs h4').textContent;
+        }).join(',') === '我的牌組,好友牌組 1,好友牌組 2', 'Deck section labels');
+        assert([2, 3].every(function (number) {
+            return d.getElementById('source-enabled-' + number).parentElement.textContent.trim() === '加入好友牌組 ' + (number - 1)
+                && d.getElementById('source-url-' + number).getAttribute('aria-label') === '好友牌組 ' + (number - 1) + ' 網址';
+        }), 'Friend deck controls and accessible labels');
         const selectedCard = d.querySelector('.deck-card');
         selectedCard.querySelector('img').click();
+        assert(status.textContent === '目前選取 1 副牌組。', 'Selection updates the dynamic status');
         assert(selectedCard.classList.contains('is-selected') &&
             w.getComputedStyle(selectedCard).outlineStyle === 'solid',
             'Selected deck has an outline in draw mode');
@@ -498,7 +587,7 @@
             fileInput.files = transfer.files;
             fileInput.dispatchEvent(new w.Event('change', { bubbles: true }));
             await waitFor(function () {
-                return d.getElementById('selection-status').textContent.includes('來源' + sourceNumber + ' QR Code 讀取');
+                return d.getElementById('selection-status').textContent.includes('好友牌組 ' + (sourceNumber - 1) + ' QR Code 讀取');
             }, 'QR decode ' + count);
             assert(d.getElementById('selection-status').textContent.includes('讀取完成'), 'QR source decoding ' + count);
             assert(d.getElementById('source-url-' + sourceNumber).value === qrUrl.href, 'QR source URL ' + count);
@@ -538,7 +627,7 @@
             input.files = transfer.files;
             input.dispatchEvent(new w.Event('change', { bubbles: true }));
             await waitFor(function () {
-                return d.getElementById('selection-status').textContent.includes('來源' + sourceNumber + ' QR Code 讀取');
+                return d.getElementById('selection-status').textContent.includes('好友牌組 ' + (sourceNumber - 1) + ' QR Code 讀取');
             }, 'large QR image ' + sourceNumber);
             assert(d.getElementById('selection-status').textContent.includes('讀取完成'), 'Large QR decoding ' + sourceNumber);
             assert(d.getElementById('source-url-' + sourceNumber).value === qrUrl.href, 'Large QR URL ' + sourceNumber);
@@ -554,7 +643,7 @@
         invalidInput.files = blankTransfer.files;
         invalidInput.dispatchEvent(new w.Event('change', { bubbles: true }));
         await waitFor(function () {
-            return d.getElementById('selection-status').textContent.includes('來源3 QR Code 讀取失敗');
+            return d.getElementById('selection-status').textContent.includes('好友牌組 2 QR Code 讀取失敗');
         }, 'invalid QR image');
         assert(d.getElementById('selection-status').textContent.includes('找不到'), 'Invalid image error');
         assert(d.getElementById('source-url-3').value === previousUrl, 'Invalid image preserves source URL');
@@ -639,6 +728,42 @@
         d.getElementById('draw-decks-btn').click();
         assert(!d.getElementById('draw-result').hidden, 'Multi-deck exact score draw succeeds');
         assert(d.getElementById('draw-result-decks').textContent.includes('該組總分：10'), 'Multi-deck exact score matches cap');
+
+        d.getElementById('draw-count').value = '1';
+        scoreMatch.checked = false;
+        d.getElementById('source-enabled-2').click();
+        const friendUrl2 = d.getElementById('source-url-2');
+        friendUrl2.value = '';
+        d.getElementById('draw-decks-btn').click();
+        assert(d.getElementById('selection-status').textContent.includes('好友牌組 1已加入，請填入分享網址'),
+            'Missing friend deck URL identifies friend 1');
+        friendUrl2.value = baseUrl;
+        d.getElementById('draw-decks-btn').click();
+        assert(d.getElementById('selection-status').textContent.includes('好友牌組 1：網址缺少牌組分享資料'),
+            'Invalid friend deck URL identifies friend 1');
+        const friend2Url = new URL(baseUrl);
+        friend2Url.searchParams.set('select', codec.encode([pair[1].id]));
+        friendUrl2.value = friend2Url.href;
+        d.getElementById('source-enabled-3').click();
+        const friendUrl3 = d.getElementById('source-url-3');
+        friendUrl3.value = '';
+        d.getElementById('draw-decks-btn').click();
+        assert(d.getElementById('selection-status').textContent.includes('好友牌組 2已加入，請填入分享網址'),
+            'Missing friend deck URL identifies friend 2');
+        const thirdCard = cards.find(function (card) { return !pair.includes(card); });
+        thirdCard.score = 0;
+        const friend3Url = new URL(baseUrl);
+        friend3Url.searchParams.set('select', codec.encode([thirdCard.id]));
+        friendUrl3.value = friend3Url.href;
+        d.getElementById('score-cap').value = '20';
+        d.getElementById('unique-colors').checked = false;
+        d.getElementById('unique-series').checked = false;
+        d.getElementById('unique-series-colors').checked = false;
+        d.getElementById('draw-decks-btn').click();
+        assert(!d.getElementById('draw-result').hidden, 'Draw with both friend decks succeeds');
+        assert(Array.from(d.querySelectorAll('.draw-result-sources'), function (label) {
+            return label.textContent;
+        }).join(',') === '我的牌組,好友牌組 1,好友牌組 2', 'Draw result identifies all three decks');
 
         result.textContent = 'PASS: ' + passed + ' assertions; ' + cards.length + ' cards; lengths ' + lengths.join(', ');
         document.documentElement.dataset.testStatus = 'passed';

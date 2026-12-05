@@ -90,6 +90,10 @@
     gap: 10px;
 }
 
+.randomizer-heading > #selection-status {
+    flex: 0 0 100%;
+}
+
 .selection-heading {
     justify-content: space-between;
     margin-bottom: 14px;
@@ -103,6 +107,7 @@
     color: var(--accent-1);
 }
 
+.selection-intro,
 #selection-status,
 .source-settings p {
     margin: 4px 0;
@@ -363,16 +368,14 @@
 }
 
 .source-settings-heading > h3 {
+    flex: 0 0 100%;
     margin: 0;
     color: var(--text-main);
 }
 
-.source-settings > p {
+.source-settings-heading > p {
     flex: 0 0 100%;
-}
-
-.source-settings > p {
-    margin: -8px 0 0;
+    margin: 0;
 }
 
 .source-grid {
@@ -741,8 +744,10 @@
 
 /* 匯出選取牌組圖片：標題輸入 dialog */
 .export-title-dialog {
+    bottom: 20vh;
     min-width: 280px;
     max-width: calc(100vw - 32px);
+    max-height: max(0px, calc(80vh - 32px));
     padding: 0;
     color: var(--text-main);
     background: #fdfaf5;

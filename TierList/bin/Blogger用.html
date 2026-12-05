@@ -111,14 +111,15 @@
   <section id="selection-panel" class="selection-panel" aria-labelledby="selection-title" hidden>
     <div class="selection-heading">
       <div>
-        <h2 id="selection-title">牌組選取與抽選</h2>
-        <p id="selection-status" role="status" aria-live="polite">正在載入牌組資料...</p>
+        <h2 id="selection-title">牌組抽選小幫手</h2>
+        <p class="selection-intro">不知道帶哪副牌出門，或跟朋友組隊拿不定主意？專為選擇困難的玩家設計的隨機挑牌工具！</p>
       </div>
     </div>
 
     <section class="selection-card" aria-labelledby="randomizer-title">
       <div class="randomizer-heading">
         <h3 id="randomizer-title">隨機抽選</h3>
+        <p id="selection-status" role="status" aria-live="polite">正在載入牌組資料...</p>
       </div>
       <div class="randomizer-controls">
         <div class="randomizer-setting randomizer-setting-count" role="group" aria-labelledby="draw-count-title">
@@ -181,20 +182,20 @@
     </section>
     <section class="source-settings" aria-labelledby="source-settings-title">
       <div class="source-settings-heading">
-        <h3 id="source-settings-title">抽選來源設定</h3>
+        <h3 id="source-settings-title">抽選牌庫設定</h3>
+        <p>預設會從你的「已選牌組」中抽選；想跟朋友一起抽，只要勾選並貼上對方的分享網址，設定好數量就能開抽囉！</p>
         <label class="selection-check">
           <input id="source-enabled-2" type="checkbox">
-          <span>啟用來源二</span>
+          <span>加入好友牌組 1</span>
         </label>
         <label class="selection-check">
           <input id="source-enabled-3" type="checkbox">
-          <span>啟用來源三</span>
+          <span>加入好友牌組 2</span>
         </label>
       </div>
-      <p>來源一使用目前「已選牌組」；啟用來源二或三時，請提供分享網址並設定該來源抽選數量。</p>
       <div class="source-grid">
         <div class="source-input" id="source-1-inputs">
-          <h4>來源一</h4>
+          <h4>我的牌組</h4>
           <div class="selection-actions">
             <button type="button" id="select-all-decks-btn">全選牌組</button>
             <button type="button" id="clear-selection-btn">清除已選</button>
@@ -204,9 +205,9 @@
           <div class="source-statistics" aria-live="polite">
             <div class="source-count-heading">
               <div id="source-count-1" class="source-count">牌組數：0副。</div>
-              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-1" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開來源一統計表</span></button>
+              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-1" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開我的牌組統計表</span></button>
             </div>
-            <table id="source-breakdown-1" class="source-breakdown" aria-label="來源一分數與顏色統計" hidden>
+            <table id="source-breakdown-1" class="source-breakdown" aria-label="我的牌組分數與顏色統計" hidden>
               <thead><tr><th scope="col">分數</th><th scope="col">黃</th><th scope="col">藍</th><th scope="col">紫</th><th scope="col">綠</th><th scope="col">紅</th><th scope="col">加總</th></tr></thead>
               <tbody></tbody>
             </table>
@@ -214,25 +215,25 @@
           </div>
         </div>
         <div class="source-input" id="source-2-inputs" hidden>
-          <h4>來源二</h4>
+          <h4>好友牌組 1</h4>
           <div class="source-draw-count">
             <label for="source-draw-count-2">抽選數量（1–3 副）</label>
             <div class="number-stepper">
-              <button type="button" id="source-2-count-decrement" aria-label="減少來源二抽選數量">-</button>
-              <input id="source-draw-count-2" type="number" min="1" max="3" step="1" value="1" aria-label="來源二抽選數量">
-              <button type="button" id="source-2-count-increment" aria-label="增加來源二抽選數量">+</button>
+              <button type="button" id="source-2-count-decrement" aria-label="減少好友牌組 1 抽選數量">-</button>
+              <input id="source-draw-count-2" type="number" min="1" max="3" step="1" value="1" aria-label="好友牌組 1 抽選數量">
+              <button type="button" id="source-2-count-increment" aria-label="增加好友牌組 1 抽選數量">+</button>
             </div>
           </div>
           <div class="source-url-heading"><label for="source-url-2">網址</label></div>
-          <input id="source-url-2" type="text" placeholder="貼上分享網址" aria-label="來源二網址">
+          <input id="source-url-2" type="text" placeholder="貼上分享網址" aria-label="好友牌組 1 網址">
           <button type="button" id="source-qr-button-2" class="source-qr-button">上傳QR code圖片</button>
           <input id="source-qr-file-2" type="file" accept="image/*" hidden>
           <div class="source-statistics" aria-live="polite">
             <div class="source-count-heading">
               <div id="source-count-2" class="source-count"></div>
-              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-2" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開來源二統計表</span></button>
+              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-2" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開好友牌組 1 統計表</span></button>
             </div>
-            <table id="source-breakdown-2" class="source-breakdown" aria-label="來源二分數與顏色統計" hidden>
+            <table id="source-breakdown-2" class="source-breakdown" aria-label="好友牌組 1 分數與顏色統計" hidden>
               <thead><tr><th scope="col">分數</th><th scope="col">黃</th><th scope="col">藍</th><th scope="col">紫</th><th scope="col">綠</th><th scope="col">紅</th><th scope="col">加總</th></tr></thead>
               <tbody></tbody>
             </table>
@@ -240,25 +241,25 @@
           </div>
         </div>
         <div class="source-input" id="source-3-inputs" hidden>
-          <h4>來源三</h4>
+          <h4>好友牌組 2</h4>
           <div class="source-draw-count">
             <label for="source-draw-count-3">抽選數量（1–3 副）</label>
             <div class="number-stepper">
-              <button type="button" id="source-3-count-decrement" aria-label="減少來源三抽選數量">-</button>
-              <input id="source-draw-count-3" type="number" min="1" max="3" step="1" value="1" aria-label="來源三抽選數量">
-              <button type="button" id="source-3-count-increment" aria-label="增加來源三抽選數量">+</button>
+              <button type="button" id="source-3-count-decrement" aria-label="減少好友牌組 2 抽選數量">-</button>
+              <input id="source-draw-count-3" type="number" min="1" max="3" step="1" value="1" aria-label="好友牌組 2 抽選數量">
+              <button type="button" id="source-3-count-increment" aria-label="增加好友牌組 2 抽選數量">+</button>
             </div>
           </div>
           <div class="source-url-heading"><label for="source-url-3">網址</label></div>
-          <input id="source-url-3" type="text" placeholder="貼上分享網址" aria-label="來源三網址">
+          <input id="source-url-3" type="text" placeholder="貼上分享網址" aria-label="好友牌組 2 網址">
           <button type="button" id="source-qr-button-3" class="source-qr-button">上傳QR code圖片</button>
           <input id="source-qr-file-3" type="file" accept="image/*" hidden>
           <div class="source-statistics" aria-live="polite">
             <div class="source-count-heading">
               <div id="source-count-3" class="source-count"></div>
-              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-3" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開來源三統計表</span></button>
+              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-3" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開好友牌組 2 統計表</span></button>
             </div>
-            <table id="source-breakdown-3" class="source-breakdown" aria-label="來源三分數與顏色統計" hidden>
+            <table id="source-breakdown-3" class="source-breakdown" aria-label="好友牌組 2 分數與顏色統計" hidden>
               <thead><tr><th scope="col">分數</th><th scope="col">黃</th><th scope="col">藍</th><th scope="col">紫</th><th scope="col">綠</th><th scope="col">紅</th><th scope="col">加總</th></tr></thead>
               <tbody></tbody>
             </table>
@@ -323,6 +324,54 @@
     // QR Code 中心疊加的小圖示：使用線上圖庫網址，由使用者端即時載入，不隨專案發布本地檔案。
     const QR_LOGO_SRC = 'https://i.postimg.cc/pTZTct0K/MIZUONI-logo.png';
 
+    function decodeExportText(text) {
+        if (typeof window.decodeDisplayText === 'function') {
+            return window.decodeDisplayText(text);
+        }
+        return String(text == null ? '' : text);
+    }
+
+    function createExportError(message) {
+        return new Error(decodeExportText(message));
+    }
+
+    function setOptionalBackgroundImage(element, url, removeOnError) {
+        if (!element) return;
+        element.dataset.optionalBackgroundImage = url;
+        element.dataset.optionalBackgroundRemoveOnError = removeOnError ? 'true' : 'false';
+    }
+
+    async function waitForOptionalBackgroundImage(element) {
+        const url = element.dataset.optionalBackgroundImage;
+        if (!url) return;
+
+        const image = new Image();
+        image.crossOrigin = 'anonymous';
+        const loaded = await new Promise(function (resolve) {
+            const timeout = setTimeout(function () { resolve(false); }, 5000);
+            image.onload = function () {
+                clearTimeout(timeout);
+                resolve(image.naturalWidth > 0);
+            };
+            image.onerror = function () {
+                clearTimeout(timeout);
+                resolve(false);
+            };
+            image.src = url;
+        });
+
+        if (loaded) {
+            element.style.backgroundImage = 'url("' + url + '")';
+        } else {
+            console.warn('匯出時背景圖片載入失敗，將略過該圖片：', url);
+            if (element.dataset.optionalBackgroundRemoveOnError === 'true') {
+                element.remove();
+            }
+        }
+        delete element.dataset.optionalBackgroundImage;
+        delete element.dataset.optionalBackgroundRemoveOnError;
+    }
+
     // 產生 YYYYMMDD_HHmm 格式的時間戳記，供各匯出功能的檔名共用。
     function buildTimestampSuffix() {
         const pad = n => String(n).padStart(2, '0');
@@ -338,25 +387,32 @@
     }
 
     async function waitForImageReady(image) {
+        if (!image.getAttribute('src') && !image.getAttribute('srcset')) return;
+
         for (let attempt = 0; attempt < 50; attempt++) {
             if (image.naturalWidth > 0) return;
-            if (typeof image.decode === 'function') {
-                try {
-                    await image.decode();
-                } catch (error) {
-                    // Some browsers reject decode() while a newly created image is still loading.
-                }
-                if (image.naturalWidth > 0) return;
-            }
             await new Promise(function (resolve) { setTimeout(resolve, 100); });
+            if (image.naturalWidth > 0) return;
+            if (image.complete) break;
         }
-        throw new Error('有圖片載入失敗，請稍後重試。');
+
+        console.warn('匯出時圖片載入失敗，將略過該圖片：', image.currentSrc || image.src);
+        image.onerror = null;
+        image.removeAttribute('onerror');
+        image.removeAttribute('srcset');
+        image.removeAttribute('src');
+        image.style.visibility = 'hidden';
     }
 
-    // 等待目標節點內所有 <img>（含匯出標題列的 QR Code 圖片）完成載入。
+    // 等待匯出圖片載入；略過失敗的圖片並保留其版面空間。
     async function waitForImagesReady(root) {
         if (!root) return;
-        await Promise.all(Array.from(root.querySelectorAll('img')).map(waitForImageReady));
+        const requiredImages = Array.from(root.querySelectorAll('img')).map(waitForImageReady);
+        const optionalBackgrounds = Array.from(root.querySelectorAll('[data-optional-background-image]'));
+        if (root.matches && root.matches('[data-optional-background-image]')) {
+            optionalBackgrounds.unshift(root);
+        }
+        await Promise.all(requiredImages.concat(optionalBackgrounds.map(waitForOptionalBackgroundImage)));
     }
 
     // 建立匯出圖片最上方的標題列：QR Code 置左、標題置中、製作日期置右。
@@ -365,7 +421,7 @@
         const qrText = (options && options.qrText) || '';
 
         if (!window.QRCode) {
-            throw new Error('QR Code 產生元件尚未載入，請檢查網路連線後重新整理。');
+            throw createExportError('QR Code 產生元件尚未載入，請檢查網路連線後重新整理。');
         }
 
         const header = document.createElement('div');
@@ -382,22 +438,22 @@
                 correctLevel: window.QRCode.CorrectLevel.Q
             });
         } catch (error) {
-            throw new Error('網址過長，無法產生 QR Code。');
+            throw createExportError('網址過長，無法產生 QR Code。');
         }
 
-        // 以背景圖方式疊加中心圖示：容錯等級 Q 可容忍中心區塊被圖示遮蔽，且背景圖載入失敗（例如離線）不會像 <img> 一樣擋住匯出流程。
+        // 中心圖示為可選背景；載入失敗時移除，保留完整 QR Code。
         const qrLogo = document.createElement('div');
         qrLogo.className = 'export-header-qr-logo';
-        qrLogo.style.backgroundImage = "url('" + QR_LOGO_SRC + "')";
+        setOptionalBackgroundImage(qrLogo, QR_LOGO_SRC, true);
         qrContainer.appendChild(qrLogo);
 
         const titleEl = document.createElement('h2');
         titleEl.className = 'export-header-title';
-        titleEl.textContent = title;
+        titleEl.textContent = decodeExportText(title);
 
         const dateEl = document.createElement('div');
         dateEl.className = 'export-header-date';
-        dateEl.textContent = '製作日期: ' + buildDisplayDate();
+        dateEl.textContent = decodeExportText('製作日期: ' + buildDisplayDate());
 
         header.appendChild(qrContainer);
         header.appendChild(titleEl);
@@ -406,9 +462,9 @@
     }
 
     async function exportElementToJpg(target, options) {
-        if (!target) throw new Error('圖片匯出目標不存在。');
+        if (!target) throw createExportError('圖片匯出目標不存在。');
         if (typeof window.html2canvas !== 'function') {
-            throw new Error('圖片匯出元件尚未載入。');
+            throw createExportError('圖片匯出元件尚未載入。');
         }
 
         const renderOptions = {
@@ -437,7 +493,8 @@
         buildTimestampSuffix: buildTimestampSuffix,
         buildDisplayDate: buildDisplayDate,
         waitForImagesReady: waitForImagesReady,
-        buildExportHeader: buildExportHeader
+        buildExportHeader: buildExportHeader,
+        setOptionalBackgroundImage: setOptionalBackgroundImage
     };
 }());
 
@@ -534,12 +591,16 @@ function waitForImageLoad(img) {
             return;
         }
 
-        const onDone = function () {
+        const timeout = setTimeout(onDone, 5000);
+        function onDone() {
+            clearTimeout(timeout);
+            img.removeEventListener('load', onDone);
+            img.removeEventListener('error', onDone);
             resolve();
-        };
+        }
 
-        img.addEventListener('load', onDone, { once: true });
-        img.addEventListener('error', onDone, { once: true });
+        img.addEventListener('load', onDone);
+        img.addEventListener('error', onDone);
         loadDeckImage(img);
     });
 }
@@ -1281,17 +1342,7 @@ async function exportTierListImage() {
         
         const posterUrl = 'https://i.postimg.cc/YS61fSmm/MIZUONI-poster-removeback.png';
         header.classList.add('tier-export-header');
-        const posterContainer = document.createElement('div');
-        const posterImage = document.createElement('img');
-        posterImage.crossOrigin = 'anonymous';
-        posterImage.src = posterUrl;
-        posterContainer.appendChild(posterImage);
-        try {
-            await window.TierListImageExport.waitForImagesReady(posterContainer);
-            header.style.backgroundImage = 'url("' + posterUrl + '")';
-        } catch (error) {
-            console.warn('標題背景圖片載入失敗，將在沒有海報的狀態下繼續匯出。', error);
-        }
+        window.TierListImageExport.setOptionalBackgroundImage(header, posterUrl, false);
         exportNode.insertBefore(header, exportNode.firstChild);
 
         document.body.appendChild(exportNode);
@@ -1305,7 +1356,7 @@ async function exportTierListImage() {
         });
     } catch (err) {
         console.error('匯出圖片失敗：', err);
-        alert('匯出圖片失敗：' + err.message);
+        alert(decodeDisplayText('匯出圖片失敗：' + err.message));
     } finally {
         if (exportNode && exportNode.parentNode) {
             exportNode.parentNode.removeChild(exportNode);
@@ -1644,6 +1695,7 @@ async function exportTierListImage() {
 
     const SELECT_PARAM = 'select';
     const URL_WARNING_LENGTH = 1800;
+    const sourceLabels = ['我的牌組', '好友牌組 1', '好友牌組 2'];
     const elements = {};
     const cardsById = new Map();
     const selectedIds = new Set();
@@ -1985,16 +2037,16 @@ async function exportTierListImage() {
 
     function readSourceIds(input, sourceNumber) {
         const value = input.value.trim();
-        if (!value) throw new Error('來源' + sourceNumber + '已啟用，請填入分享網址。');
+        if (!value) throw new Error(sourceLabels[sourceNumber - 1] + '已加入，請填入分享網址。');
         let ids;
         try {
             ids = parseDeckIdsFromUrl(value);
         } catch (error) {
-            throw new Error('來源' + sourceNumber + '：' + error.message);
+            throw new Error(sourceLabels[sourceNumber - 1] + '：' + error.message);
         }
         const resolved = resolveDeckIds(ids);
         if (resolved.missing.length) {
-            throw new Error('來源' + sourceNumber + '包含不存在的牌組 ID：' + resolved.missing.join(', '));
+            throw new Error(sourceLabels[sourceNumber - 1] + '包含不存在的牌組 ID：' + resolved.missing.join(', '));
         }
         return resolved.cards.map(function (card) { return card.id; });
     }
@@ -2014,7 +2066,7 @@ async function exportTierListImage() {
         }
 
         if (!sourcePools[0].ids.length) {
-            throw new Error('請先選取至少一副牌組作為來源一候選池。');
+            throw new Error('請先選取至少一副牌組。');
         }
 
         const candidatesById = new Map();
@@ -2246,17 +2298,9 @@ async function exportTierListImage() {
         for (let index = 0; index < settings.repeat; index++) {
             const result = findRandomCombination(candidates, settings);
             if (!result) {
-                const withinCap = settings.totalCount > 1
-                    ? candidates.filter(function (candidate) {
-                        return candidate.card.score <= settings.cap;
-                    }).length
-                    : 0;
-                const capSummary = settings.totalCount > 1
-                    ? '，其中 ' + withinCap + ' 副不超過 ' + settings.cap + ' 分'
-                    : '';
-                const scoreSettings = settings.totalCount > 1 ? '、分數上限或總分精準匹配設定' : '';
-                setMessage('第 ' + (index + 1) + ' 組抽選沒有符合條件的組合：候選牌組 ' + candidates.length + ' 副'
-                    + capSummary + '；請調整各來源抽選數量、不重複限制' + scoreSettings + '。', true);
+                const scoreSettings = settings.totalCount > 1 ? '或「必定符合總分上限」設定' : '';
+                setMessage('第 ' + (index + 1) + ' 組抽選沒有符合條件的組合：不重複的候選牌組共 ' + candidates.length + ' 副'
+                    + '；請調整「牌組數量」、「總分上限」、「顏色與系列不重複限制」' + scoreSettings + '。', true);
                 elements.drawResult.hidden = true;
                 drawResult = [];
                 return;
@@ -2280,7 +2324,7 @@ async function exportTierListImage() {
             });
             const decks = orderedResult.map(function (entry) {
                 const card = entry.card;
-                const source = ['來源一', '來源二', '來源三'][entry.sourceIndex];
+                const source = sourceLabels[entry.sourceIndex];
                 return '<article class="draw-result-item">'
                     + '<img src="' + escapeHtml(card.src) + '" alt="' + escapeHtml(cardLabel(card)) + '" crossorigin="anonymous">'
                     + '<span>' + escapeHtml(cardLabel(card)) + '</span>'
@@ -2361,7 +2405,7 @@ async function exportTierListImage() {
             if (!file) return;
             try {
                 updateSourceCount(sourceNumber, true);
-                setMessage('正在解析來源' + sourceNumber + ' QR 圖片...', false);
+                setMessage('正在解析' + sourceLabels[sourceNumber - 1] + '的 QR 圖片...', false);
                 const url = await decodeQrImage(file);
                 const ids = parseDeckIdsFromUrl(url);
                 const resolved = resolveDeckIds(ids);
@@ -2370,10 +2414,10 @@ async function exportTierListImage() {
                 }
                 urlInput.value = url;
                 updateSourceCount(sourceNumber);
-                setMessage('來源' + sourceNumber + ' QR Code 讀取完成。', false);
+                setMessage(sourceLabels[sourceNumber - 1] + ' QR Code 讀取完成。', false);
             } catch (error) {
                 updateSourceCount(sourceNumber, true);
-                setMessage('來源' + sourceNumber + ' QR Code 讀取失敗：' + error.message, true);
+                setMessage(sourceLabels[sourceNumber - 1] + ' QR Code 讀取失敗：' + error.message, true);
             } finally {
                 input.value = '';
             }
@@ -2703,7 +2747,7 @@ async function exportTierListImage() {
         elements.modeBar.addEventListener('change', function (event) {
             if (event.target.name !== 'selection-mode') return;
             applySelectionMode(event.target.value);
-            setMessage(selectionMode === 'draw' ? '抽選模式：可選取牌組或使用分數列操作。' : '觀看模式：牌組連結可正常開啟。', false);
+            setMessage(selectionMode === 'draw' ? '點選牌組圖示加入「我的牌組」，或用分數列的「全選／取消」快速選牌。' : '觀看模式：牌組連結可正常開啟。', false);
         });
 
         attachSourceFileInput(elements.sourceQrButton2, elements.sourceQrFile2, elements.sourceUrl2, 2);
@@ -3874,6 +3918,10 @@ body {
     gap: 10px;
 }
 
+.randomizer-heading > #selection-status {
+    flex: 0 0 100%;
+}
+
 .selection-heading {
     justify-content: space-between;
     margin-bottom: 14px;
@@ -3887,6 +3935,7 @@ body {
     color: var(--accent-1);
 }
 
+.selection-intro,
 #selection-status,
 .source-settings p {
     margin: 4px 0;
@@ -4147,16 +4196,14 @@ body {
 }
 
 .source-settings-heading > h3 {
+    flex: 0 0 100%;
     margin: 0;
     color: var(--text-main);
 }
 
-.source-settings > p {
+.source-settings-heading > p {
     flex: 0 0 100%;
-}
-
-.source-settings > p {
-    margin: -8px 0 0;
+    margin: 0;
 }
 
 .source-grid {
@@ -4525,8 +4572,10 @@ body {
 
 /* 匯出選取牌組圖片：標題輸入 dialog */
 .export-title-dialog {
+    bottom: 20vh;
     min-width: 280px;
     max-width: calc(100vw - 32px);
+    max-height: max(0px, calc(80vh - 32px));
     padding: 0;
     color: var(--text-main);
     background: #fdfaf5;

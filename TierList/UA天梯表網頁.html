@@ -111,14 +111,15 @@
   <section id="selection-panel" class="selection-panel" aria-labelledby="selection-title" hidden>
     <div class="selection-heading">
       <div>
-        <h2 id="selection-title">牌組選取與抽選</h2>
-        <p id="selection-status" role="status" aria-live="polite">正在載入牌組資料...</p>
+        <h2 id="selection-title">牌組抽選小幫手</h2>
+        <p class="selection-intro">不知道帶哪副牌出門，或跟朋友組隊拿不定主意？專為選擇困難的玩家設計的隨機挑牌工具！</p>
       </div>
     </div>
 
     <section class="selection-card" aria-labelledby="randomizer-title">
       <div class="randomizer-heading">
         <h3 id="randomizer-title">隨機抽選</h3>
+        <p id="selection-status" role="status" aria-live="polite">正在載入牌組資料...</p>
       </div>
       <div class="randomizer-controls">
         <div class="randomizer-setting randomizer-setting-count" role="group" aria-labelledby="draw-count-title">
@@ -181,20 +182,20 @@
     </section>
     <section class="source-settings" aria-labelledby="source-settings-title">
       <div class="source-settings-heading">
-        <h3 id="source-settings-title">抽選來源設定</h3>
+        <h3 id="source-settings-title">抽選牌庫設定</h3>
+        <p>預設會從你的「已選牌組」中抽選；想跟朋友一起抽，只要勾選並貼上對方的分享網址，設定好數量就能開抽囉！</p>
         <label class="selection-check">
           <input id="source-enabled-2" type="checkbox">
-          <span>啟用來源二</span>
+          <span>加入好友牌組 1</span>
         </label>
         <label class="selection-check">
           <input id="source-enabled-3" type="checkbox">
-          <span>啟用來源三</span>
+          <span>加入好友牌組 2</span>
         </label>
       </div>
-      <p>來源一使用目前「已選牌組」；啟用來源二或三時，請提供分享網址並設定該來源抽選數量。</p>
       <div class="source-grid">
         <div class="source-input" id="source-1-inputs">
-          <h4>來源一</h4>
+          <h4>我的牌組</h4>
           <div class="selection-actions">
             <button type="button" id="select-all-decks-btn">全選牌組</button>
             <button type="button" id="clear-selection-btn">清除已選</button>
@@ -204,9 +205,9 @@
           <div class="source-statistics" aria-live="polite">
             <div class="source-count-heading">
               <div id="source-count-1" class="source-count">牌組數：0副。</div>
-              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-1" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開來源一統計表</span></button>
+              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-1" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開我的牌組統計表</span></button>
             </div>
-            <table id="source-breakdown-1" class="source-breakdown" aria-label="來源一分數與顏色統計" hidden>
+            <table id="source-breakdown-1" class="source-breakdown" aria-label="我的牌組分數與顏色統計" hidden>
               <thead><tr><th scope="col">分數</th><th scope="col">黃</th><th scope="col">藍</th><th scope="col">紫</th><th scope="col">綠</th><th scope="col">紅</th><th scope="col">加總</th></tr></thead>
               <tbody></tbody>
             </table>
@@ -214,25 +215,25 @@
           </div>
         </div>
         <div class="source-input" id="source-2-inputs" hidden>
-          <h4>來源二</h4>
+          <h4>好友牌組 1</h4>
           <div class="source-draw-count">
             <label for="source-draw-count-2">抽選數量（1–3 副）</label>
             <div class="number-stepper">
-              <button type="button" id="source-2-count-decrement" aria-label="減少來源二抽選數量">-</button>
-              <input id="source-draw-count-2" type="number" min="1" max="3" step="1" value="1" aria-label="來源二抽選數量">
-              <button type="button" id="source-2-count-increment" aria-label="增加來源二抽選數量">+</button>
+              <button type="button" id="source-2-count-decrement" aria-label="減少好友牌組 1 抽選數量">-</button>
+              <input id="source-draw-count-2" type="number" min="1" max="3" step="1" value="1" aria-label="好友牌組 1 抽選數量">
+              <button type="button" id="source-2-count-increment" aria-label="增加好友牌組 1 抽選數量">+</button>
             </div>
           </div>
           <div class="source-url-heading"><label for="source-url-2">網址</label></div>
-          <input id="source-url-2" type="text" placeholder="貼上分享網址" aria-label="來源二網址">
+          <input id="source-url-2" type="text" placeholder="貼上分享網址" aria-label="好友牌組 1 網址">
           <button type="button" id="source-qr-button-2" class="source-qr-button">上傳QR code圖片</button>
           <input id="source-qr-file-2" type="file" accept="image/*" hidden>
           <div class="source-statistics" aria-live="polite">
             <div class="source-count-heading">
               <div id="source-count-2" class="source-count"></div>
-              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-2" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開來源二統計表</span></button>
+              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-2" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開好友牌組 1 統計表</span></button>
             </div>
-            <table id="source-breakdown-2" class="source-breakdown" aria-label="來源二分數與顏色統計" hidden>
+            <table id="source-breakdown-2" class="source-breakdown" aria-label="好友牌組 1 分數與顏色統計" hidden>
               <thead><tr><th scope="col">分數</th><th scope="col">黃</th><th scope="col">藍</th><th scope="col">紫</th><th scope="col">綠</th><th scope="col">紅</th><th scope="col">加總</th></tr></thead>
               <tbody></tbody>
             </table>
@@ -240,25 +241,25 @@
           </div>
         </div>
         <div class="source-input" id="source-3-inputs" hidden>
-          <h4>來源三</h4>
+          <h4>好友牌組 2</h4>
           <div class="source-draw-count">
             <label for="source-draw-count-3">抽選數量（1–3 副）</label>
             <div class="number-stepper">
-              <button type="button" id="source-3-count-decrement" aria-label="減少來源三抽選數量">-</button>
-              <input id="source-draw-count-3" type="number" min="1" max="3" step="1" value="1" aria-label="來源三抽選數量">
-              <button type="button" id="source-3-count-increment" aria-label="增加來源三抽選數量">+</button>
+              <button type="button" id="source-3-count-decrement" aria-label="減少好友牌組 2 抽選數量">-</button>
+              <input id="source-draw-count-3" type="number" min="1" max="3" step="1" value="1" aria-label="好友牌組 2 抽選數量">
+              <button type="button" id="source-3-count-increment" aria-label="增加好友牌組 2 抽選數量">+</button>
             </div>
           </div>
           <div class="source-url-heading"><label for="source-url-3">網址</label></div>
-          <input id="source-url-3" type="text" placeholder="貼上分享網址" aria-label="來源三網址">
+          <input id="source-url-3" type="text" placeholder="貼上分享網址" aria-label="好友牌組 2 網址">
           <button type="button" id="source-qr-button-3" class="source-qr-button">上傳QR code圖片</button>
           <input id="source-qr-file-3" type="file" accept="image/*" hidden>
           <div class="source-statistics" aria-live="polite">
             <div class="source-count-heading">
               <div id="source-count-3" class="source-count"></div>
-              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-3" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開來源三統計表</span></button>
+              <button type="button" class="source-breakdown-toggle" aria-controls="source-breakdown-3" aria-expanded="true"><span class="source-breakdown-toggle-label" aria-hidden="true">列表收合</span><span class="visually-hidden">收合或展開好友牌組 2 統計表</span></button>
             </div>
-            <table id="source-breakdown-3" class="source-breakdown" aria-label="來源三分數與顏色統計" hidden>
+            <table id="source-breakdown-3" class="source-breakdown" aria-label="好友牌組 2 分數與顏色統計" hidden>
               <thead><tr><th scope="col">分數</th><th scope="col">黃</th><th scope="col">藍</th><th scope="col">紫</th><th scope="col">綠</th><th scope="col">紅</th><th scope="col">加總</th></tr></thead>
               <tbody></tbody>
             </table>

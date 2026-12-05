@@ -3,6 +3,7 @@
 
     const SELECT_PARAM = 'select';
     const URL_WARNING_LENGTH = 1800;
+    const sourceLabels = ['我的牌組', '好友牌組 1', '好友牌組 2'];
     const elements = {};
     const cardsById = new Map();
     const selectedIds = new Set();
@@ -344,16 +345,16 @@
 
     function readSourceIds(input, sourceNumber) {
         const value = input.value.trim();
-        if (!value) throw new Error('來源' + sourceNumber + '已啟用，請填入分享網址。');
+        if (!value) throw new Error(sourceLabels[sourceNumber - 1] + '已加入，請填入分享網址。');
         let ids;
         try {
             ids = parseDeckIdsFromUrl(value);
         } catch (error) {
-            throw new Error('來源' + sourceNumber + '：' + error.message);
+            throw new Error(sourceLabels[sourceNumber - 1] + '：' + error.message);
         }
         const resolved = resolveDeckIds(ids);
         if (resolved.missing.length) {
-            throw new Error('來源' + sourceNumber + '包含不存在的牌組 ID：' + resolved.missing.join(', '));
+            throw new Error(sourceLabels[sourceNumber - 1] + '包含不存在的牌組 ID：' + resolved.missing.join(', '));
         }
         return resolved.cards.map(function (card) { return card.id; });
     }
@@ -373,7 +374,7 @@
         }
 
         if (!sourcePools[0].ids.length) {
-            throw new Error('請先選取至少一副牌組作為來源一候選池。');
+            throw new Error('請先選取至少一副牌組。');
         }
 
         const candidatesById = new Map();
@@ -605,17 +606,9 @@
         for (let index = 0; index < settings.repeat; index++) {
             const result = findRandomCombination(candidates, settings);
             if (!result) {
-                const withinCap = settings.totalCount > 1
-                    ? candidates.filter(function (candidate) {
-                        return candidate.card.score <= settings.cap;
-                    }).length
-                    : 0;
-                const capSummary = settings.totalCount > 1
-                    ? '，其中 ' + withinCap + ' 副不超過 ' + settings.cap + ' 分'
-                    : '';
-                const scoreSettings = settings.totalCount > 1 ? '、分數上限或總分精準匹配設定' : '';
-                setMessage('第 ' + (index + 1) + ' 組抽選沒有符合條件的組合：候選牌組 ' + candidates.length + ' 副'
-                    + capSummary + '；請調整各來源抽選數量、不重複限制' + scoreSettings + '。', true);
+                const scoreSettings = settings.totalCount > 1 ? '或「必定符合總分上限」設定' : '';
+                setMessage('第 ' + (index + 1) + ' 組抽選沒有符合條件的組合：不重複的候選牌組共 ' + candidates.length + ' 副'
+                    + '；請調整「牌組數量」、「總分上限」、「顏色與系列不重複限制」' + scoreSettings + '。', true);
                 elements.drawResult.hidden = true;
                 drawResult = [];
                 return;
@@ -639,7 +632,7 @@
             });
             const decks = orderedResult.map(function (entry) {
                 const card = entry.card;
-                const source = ['來源一', '來源二', '來源三'][entry.sourceIndex];
+                const source = sourceLabels[entry.sourceIndex];
                 return '<article class="draw-result-item">'
                     + '<img src="' + escapeHtml(card.src) + '" alt="' + escapeHtml(cardLabel(card)) + '" crossorigin="anonymous">'
                     + '<span>' + escapeHtml(cardLabel(card)) + '</span>'
@@ -720,7 +713,7 @@
             if (!file) return;
             try {
                 updateSourceCount(sourceNumber, true);
-                setMessage('正在解析來源' + sourceNumber + ' QR 圖片...', false);
+                setMessage('正在解析' + sourceLabels[sourceNumber - 1] + '的 QR 圖片...', false);
                 const url = await decodeQrImage(file);
                 const ids = parseDeckIdsFromUrl(url);
                 const resolved = resolveDeckIds(ids);
@@ -729,10 +722,10 @@
                 }
                 urlInput.value = url;
                 updateSourceCount(sourceNumber);
-                setMessage('來源' + sourceNumber + ' QR Code 讀取完成。', false);
+                setMessage(sourceLabels[sourceNumber - 1] + ' QR Code 讀取完成。', false);
             } catch (error) {
                 updateSourceCount(sourceNumber, true);
-                setMessage('來源' + sourceNumber + ' QR Code 讀取失敗：' + error.message, true);
+                setMessage(sourceLabels[sourceNumber - 1] + ' QR Code 讀取失敗：' + error.message, true);
             } finally {
                 input.value = '';
             }
@@ -1062,7 +1055,7 @@
         elements.modeBar.addEventListener('change', function (event) {
             if (event.target.name !== 'selection-mode') return;
             applySelectionMode(event.target.value);
-            setMessage(selectionMode === 'draw' ? '抽選模式：可選取牌組或使用分數列操作。' : '觀看模式：牌組連結可正常開啟。', false);
+            setMessage(selectionMode === 'draw' ? '點選牌組圖示加入「我的牌組」，或用分數列的「全選／取消」快速選牌。' : '觀看模式：牌組連結可正常開啟。', false);
         });
 
         attachSourceFileInput(elements.sourceQrButton2, elements.sourceQrFile2, elements.sourceUrl2, 2);

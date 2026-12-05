@@ -87,12 +87,16 @@ function waitForImageLoad(img) {
             return;
         }
 
-        const onDone = function () {
+        const timeout = setTimeout(onDone, 5000);
+        function onDone() {
+            clearTimeout(timeout);
+            img.removeEventListener('load', onDone);
+            img.removeEventListener('error', onDone);
             resolve();
-        };
+        }
 
-        img.addEventListener('load', onDone, { once: true });
-        img.addEventListener('error', onDone, { once: true });
+        img.addEventListener('load', onDone);
+        img.addEventListener('error', onDone);
         loadDeckImage(img);
     });
 }
@@ -834,17 +838,7 @@ async function exportTierListImage() {
         
         const posterUrl = 'https://i.postimg.cc/YS61fSmm/MIZUONI-poster-removeback.png';
         header.classList.add('tier-export-header');
-        const posterContainer = document.createElement('div');
-        const posterImage = document.createElement('img');
-        posterImage.crossOrigin = 'anonymous';
-        posterImage.src = posterUrl;
-        posterContainer.appendChild(posterImage);
-        try {
-            await window.TierListImageExport.waitForImagesReady(posterContainer);
-            header.style.backgroundImage = 'url("' + posterUrl + '")';
-        } catch (error) {
-            console.warn('標題背景圖片載入失敗，將在沒有海報的狀態下繼續匯出。', error);
-        }
+        window.TierListImageExport.setOptionalBackgroundImage(header, posterUrl, false);
         exportNode.insertBefore(header, exportNode.firstChild);
 
         document.body.appendChild(exportNode);
@@ -858,7 +852,7 @@ async function exportTierListImage() {
         });
     } catch (err) {
         console.error('匯出圖片失敗：', err);
-        alert('匯出圖片失敗：' + err.message);
+        alert(decodeDisplayText('匯出圖片失敗：' + err.message));
     } finally {
         if (exportNode && exportNode.parentNode) {
             exportNode.parentNode.removeChild(exportNode);
