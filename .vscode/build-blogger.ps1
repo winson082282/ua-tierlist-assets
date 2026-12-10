@@ -1,8 +1,10 @@
 ﻿$ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
+$projectRoot = Split-Path -Parent $PSScriptRoot
+$sourceDir = Join-Path $projectRoot 'TierList'
+Set-Location $sourceDir
 
 $html = [System.IO.File]::ReadAllText(
-    (Join-Path $PSScriptRoot 'UA天梯表網頁.html')
+    (Join-Path $sourceDir 'UA天梯表網頁.html')
 )
 
 $files = @(
@@ -15,7 +17,7 @@ $files = @(
 )
 
 foreach ($file in $files) {
-    $content = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot $file))
+    $content = [System.IO.File]::ReadAllText((Join-Path $sourceDir $file))
 
     if ($file.EndsWith('.js')) {
         $old = '<script src="./' + $file + '"></script>'
@@ -37,7 +39,7 @@ foreach ($file in $files) {
     $html = $html.Replace($old, $new)
 }
 
-$outputDir = Join-Path $PSScriptRoot 'bin'
+$outputDir = Join-Path $projectRoot 'bin'
 if (-not (Test-Path -LiteralPath $outputDir -PathType Container)) {
     New-Item -ItemType Directory -Path $outputDir | Out-Null
 }

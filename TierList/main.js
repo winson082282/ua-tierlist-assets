@@ -590,9 +590,9 @@ async function loadCardsFromSheet() {
         const fields = parseCSVLine(lines[i].trim());
         if (!fields || fields.length < 3) continue;
 
-        // const imgurl = 'https://res.cloudinary.com/mizuoni/image/upload/';
-        //const imgurl = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/DeckIcon/';
-        const imgurl = 'https://i.postimg.cc/';
+        //const imgurl = 'https://res.cloudinary.com/mizuoni/image/upload/';
+        //const imgurl = 'https://i.postimg.cc/';
+        const imgurl = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/DeckIcon/webp-150/';
         const score = parseInt(fields[1]);
         const diff = fields[2] ? fields[2].trim() : '';
         const series = fields[3] ? fields[3].trim() : '';
@@ -603,7 +603,8 @@ async function loadCardsFromSheet() {
         const latestReleaseDate = fields[8] ? fields[8].trim() : '';
         const latestReleaseDateWithPR = fields[9] ? fields[9].trim() : '';
         const href = fields[10] ? fields[10].trim() : null;
-        const src = iconName ? imgurl + PostimgID + '/' + iconName + '.jpg' : '';
+        //const src = iconName ? imgurl + PostimgID + '/' + iconName + '.jpg' : ''; //postimg的語法
+        const src = iconName ? imgurl + iconName + '.webp' : '';
 
         if (!isNaN(score) && src) {
             cards.push({
