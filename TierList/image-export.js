@@ -2,7 +2,7 @@
     'use strict';
 
     // QR Code 中心疊加的小圖示：使用線上圖庫網址，由使用者端即時載入，不隨專案發布本地檔案。
-    const QR_LOGO_SRC = 'https://i.postimg.cc/pTZTct0K/MIZUONI-logo.png';
+    const QR_LOGO_SRC = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/BrandImage/MIZUONI-logo.webp';
 
     function decodeExportText(text) {
         if (typeof window.decodeDisplayText === 'function') {

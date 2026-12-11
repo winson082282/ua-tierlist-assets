@@ -1,5 +1,5 @@
 <link rel="icon" href="data:,">
-<img src="https://i.postimg.cc/wjF6ypDx/MIZUONI-logo-300x300.jpg" alt="水鬼團 UA 天梯表" width="1200" height="630" style="display:none">
+<img src="https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/BrandImage/MIZUONI-logo.webp" alt="水鬼團 UA 天梯表" width="300" height="300" style="display:none">
 <div class="tier-list-container">
   <div class="filter-section is-collapsed" id="filter-section">
     <div class="filter-header">
@@ -324,7 +324,7 @@
     'use strict';
 
     // QR Code 中心疊加的小圖示：使用線上圖庫網址，由使用者端即時載入，不隨專案發布本地檔案。
-    const QR_LOGO_SRC = 'https://i.postimg.cc/pTZTct0K/MIZUONI-logo.png';
+    const QR_LOGO_SRC = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/BrandImage/MIZUONI-logo.webp';
 
     function decodeExportText(text) {
         if (typeof window.decodeDisplayText === 'function') {
@@ -1358,7 +1358,7 @@ async function exportTierListImage() {
             qrText: qrText
         });
         
-        const posterUrl = 'https://i.postimg.cc/YS61fSmm/MIZUONI-poster-removeback.png';
+        const posterUrl = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/BrandImage/MIZUONI-Poster-1200x630.webp';
         header.classList.add('tier-export-header');
         window.TierListImageExport.setOptionalBackgroundImage(header, posterUrl, false);
         exportNode.insertBefore(header, exportNode.firstChild);
@@ -3545,7 +3545,7 @@ body {
     background-color: #000;
     background-position: center;
     background-repeat: no-repeat;
-    background-size: auto 100%;
+    background-size: auto 200%;
 }
 
 .export-header.tier-export-header .export-header-date {

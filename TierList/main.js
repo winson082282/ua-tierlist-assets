@@ -852,7 +852,7 @@ async function exportTierListImage() {
             qrText: qrText
         });
         
-        const posterUrl = 'https://i.postimg.cc/YS61fSmm/MIZUONI-poster-removeback.png';
+        const posterUrl = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/BrandImage/MIZUONI-Poster-1200x630.webp';
         header.classList.add('tier-export-header');
         window.TierListImageExport.setOptionalBackgroundImage(header, posterUrl, false);
         exportNode.insertBefore(header, exportNode.firstChild);
