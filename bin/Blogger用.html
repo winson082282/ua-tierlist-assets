@@ -1104,11 +1104,10 @@ async function loadCardsFromSheet() {
         const series = fields[3] ? fields[3].trim() : '';
         const color = fields[4] ? fields[4].trim() : '';
         const iconName = fields[5] ? fields[5].trim() : '';
-        const PostimgID = fields[6] ? fields[6].trim() : null;
-        const firstReleaseDate = fields[7] ? fields[7].trim() : '';
-        const latestReleaseDate = fields[8] ? fields[8].trim() : '';
-        const latestReleaseDateWithPR = fields[9] ? fields[9].trim() : '';
-        const href = fields[10] ? fields[10].trim() : null;
+        const firstReleaseDate = fields[6] ? fields[6].trim() : '';
+        const latestReleaseDate = fields[7] ? fields[7].trim() : '';
+        const latestReleaseDateWithPR = fields[8] ? fields[8].trim() : '';
+        const href = fields[9] ? fields[9].trim() : null;
         //const src = iconName ? imgurl + PostimgID + '/' + iconName + '.jpg' : ''; //postimg的語法
         const src = iconName ? imgurl + iconName + '.webp' : '';
 
