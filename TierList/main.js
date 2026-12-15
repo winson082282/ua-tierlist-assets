@@ -568,9 +568,9 @@ async function loadSeriesFilterOptions() {
     // 組合成 Virtual Select 格式
     const result = [];
 
-    // 先加 grouped options（倒序）
+    // 群組倒序顯示；群組內保留試算表的新到舊順序
     Object.entries(groupMap).reverse().forEach(([groupName, options]) => {
-        result.push({ label: `發售年度: ${groupName}`, options: [...options].reverse() });
+        result.push({ label: `發售年度: ${groupName}`, options: options });
     });
 
     // 再加 ungrouped options
