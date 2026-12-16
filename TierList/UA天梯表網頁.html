@@ -284,6 +284,36 @@
     </form>
   </dialog>
 
+  <dialog id="deck-detail-dialog" class="deck-detail-dialog" aria-labelledby="deck-detail-title">
+    <header class="deck-detail-header">
+      <img id="deck-detail-image" alt="">
+      <div class="deck-detail-heading">
+        <h2 id="deck-detail-title"></h2>
+        <p id="deck-detail-subtitle"></p>
+        <a id="deck-detail-article" target="_blank" rel="noopener noreferrer" hidden>查看構築文章 ↗</a>
+      </div>
+      <div class="deck-detail-score"><strong id="deck-detail-score"></strong><span>目前分數</span></div>
+      <button type="button" id="deck-detail-close" aria-label="關閉牌組明細">×</button>
+    </header>
+    <section class="deck-detail-stats" aria-label="牌組數據" id="deck-detail-stats"></section>
+    <section class="deck-detail-section" aria-labelledby="deck-detail-history-title">
+      <h3 id="deck-detail-history-title">參賽與事件紀錄</h3>
+      <div id="deck-detail-source-status" aria-live="polite"></div>
+      <div class="deck-detail-table-scroll" tabindex="0" aria-label="參賽與事件紀錄，可左右捲動">
+        <table class="deck-detail-table">
+          <thead><tr><th>日期</th><th>賽事</th><th>選手（隊伍）</th><th>歷史分數</th><th>名次</th><th>混合牌組</th></tr></thead>
+          <tbody id="deck-detail-history"></tbody>
+        </table>
+      </div>
+      <p id="deck-detail-history-empty" hidden>暫無參賽或事件紀錄。</p>
+    </section>
+    <section class="deck-detail-section" aria-labelledby="deck-detail-videos-title">
+      <h3 id="deck-detail-videos-title">相關影片</h3>
+      <div id="deck-detail-videos" class="deck-detail-videos"></div>
+      <p id="deck-detail-videos-status" aria-live="polite"></p>
+    </section>
+  </dialog>
+
   <br/>
   <div class="tier-list-surface">
     <div class="loading-row" data-html2canvas-ignore="true">

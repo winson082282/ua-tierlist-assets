@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>AOT-Y02 牌組明細範例</title>
+<meta name="claude:search" content="Mock-up of the deck detail popup for a Union Arena tier list web page, using the deck AOT-Y02 as an example. Shows a stats summary and a timeline table of tournament results, with merged rows for score changes and new set releases. Also known as 牌組明細彈窗範例 or deck history popup.">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#eef0f3; --card:#ffffff; --ink:#1c2230; --muted:#667085; --line:#e3e6ec;
+  --head:#2b3347; --head-ink:#ffffff;
+  --yellow:#f2b705; --up:#12803a; --down:#b42318; --flat:#667085;
+  --ev-score:#eaf2ff; --ev-score-bar:#3b82f6;
+  --ev-launch:#fff3dc; --ev-launch-bar:#e08a00;
+  --ev-init:#eef1f5; --ev-init-bar:#8b95a7;
+  --gold:#fdecb4; --gold-ink:#7a5200; --rank:#eceff4; --rank-ink:#2b3347;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1116; --card:#171b23; --ink:#e7eaf0; --muted:#9aa3b2; --line:#283040;
+    --head:#222a3a; --head-ink:#f2f4f8;
+    --up:#4ade80; --down:#f87171; --flat:#9aa3b2;
+    --ev-score:#12233d; --ev-score-bar:#5b9bff;
+    --ev-launch:#2c2210; --ev-launch-bar:#f0a73a;
+    --ev-init:#1d2431; --ev-init-bar:#7b8599;
+    --gold:#3d3010; --gold-ink:#f6d27a; --rank:#232b3a; --rank-ink:#d7dce6;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --card:#171b23; --ink:#e7eaf0; --muted:#9aa3b2; --line:#283040;
+  --head:#222a3a; --head-ink:#f2f4f8;
+  --up:#4ade80; --down:#f87171; --flat:#9aa3b2;
+  --ev-score:#12233d; --ev-score-bar:#5b9bff;
+  --ev-launch:#2c2210; --ev-launch-bar:#f0a73a;
+  --ev-init:#1d2431; --ev-init-bar:#7b8599;
+  --gold:#3d3010; --gold-ink:#f6d27a; --rank:#232b3a; --rank-ink:#d7dce6;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  line-height:1.55;font-size:15px}
+.wrap{max-width:860px;margin:0 auto;padding:20px 14px 36px}
+.lead{margin:0 0 12px;color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.head{background:var(--head);color:var(--head-ink);padding:16px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.swatch{width:46px;height:64px;border-radius:5px;background:var(--yellow);flex:none;
+  display:flex;align-items:center;justify-content:center;color:#3a2c00;font-weight:700;font-size:13px}
+.id{font-size:24px;font-weight:700;letter-spacing:.02em}
+.sub{opacity:.85;font-size:13px}
+.now{margin-left:auto;text-align:right}
+.now b{display:block;font-size:34px;line-height:1}
+.now span{font-size:12px;opacity:.8}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line)}
+.stat{padding:12px 8px;text-align:center;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:12px;color:var(--muted)}
+h2{font-size:15px;margin:0;padding:14px 18px 8px}
+.scroll{overflow-x:auto;padding:0 0 4px}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:6px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+td.d{white-space:nowrap;color:var(--muted)}
+td.n,th.n{text-align:center}
+.kind{display:block;font-size:12px;color:var(--muted)}
+.rank{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--rank);color:var(--rank-ink);font-size:13px}
+.rank.champ{background:var(--gold);color:var(--gold-ink);font-weight:700}
+.none{color:var(--muted)}
+tr.ev td{padding:9px 12px;font-size:13.5px;border-left:4px solid var(--bar)}
+tr.ev .d{margin-right:10px;color:var(--muted)}
+tr.score{--bar:var(--ev-score-bar)} tr.score td{background:var(--ev-score)}
+tr.launch{--bar:var(--ev-launch-bar)} tr.launch td{background:var(--ev-launch)}
+tr.init{--bar:var(--ev-init-bar)} tr.init td{background:var(--ev-init)}
+.up{color:var(--up);font-weight:700} .down{color:var(--down);font-weight:700} .flat{color:var(--flat);font-weight:700}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:0;padding:12px 18px 16px;list-style:none;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.foot{margin:12px 2px 0;font-size:12.5px;color:var(--muted)}
+@media (max-width:560px){
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .stat:nth-child(3){border-right:0}
+  .stat:nth-child(-n+3){border-bottom:1px solid var(--line)}
+  .now{margin-left:0;text-align:left}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p class="lead">示意畫面：在觀看模式點擊天梯表上的牌組圖示，會跳出像這樣的牌組明細視窗。</p>
+
+  <section class="card" aria-label="AOT-Y02 牌組明細">
+    <header class="head">
+      <div class="swatch" aria-hidden="true">黃</div>
+      <div>
+        <div class="id">AOT-Y02</div>
+        <div class="sub">進擊的巨人・黃</div>
+      </div>
+      <div class="now"><b>4</b><span>目前分數</span></div>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><b>3</b><span>參賽次數</span></div>
+      <div class="stat"><b>1</b><span>冠軍次數</span></div>
+      <div class="stat"><b>2</b><span>上位次數</span></div>
+      <div class="stat"><b>67%</b><span>上位率</span></div>
+      <div class="stat"><b>—</b><span>出場率</span></div>
+    </div>
+
+    <h2>參賽與大事件紀錄</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>日期</th><th>賽事</th><th>選手(隊伍)</th><th class="n">分數</th><th class="n">名次</th><th>混合牌組</th></tr>
+        </thead>
+        <tbody>
+          <tr class="ev score"><td colspan="6"><span class="d">2026/11/30</span>分數異動 <span class="up">+1</span>　新分 4</td></tr>
+
+          <tr>
+            <td class="d">2026/11/15</td>
+            <td>11/15 UA 三對三團體賽<span class="kind">三對三團體賽</span></td>
+            <td>正杰(還是沒吃到一風堂)</td>
+            <td class="n">3</td>
+            <td class="n"><span class="none">—</span></td>
+            <td><span class="none">—</span></td>
+          </tr>
+          <tr>
+            <td class="d">2026/11/7</td>
+            <td>11.07「Re0 vol.1」3v3奪盒賽<span class="kind">三對三團體賽</span></td>
+            <td>正杰(我還沒吃一風堂)</td>
+            <td class="n">3</td>
+            <td class="n"><span class="rank">殿軍</span></td>
+            <td><span class="none">—</span></td>
+          </tr>
+          <tr>
+            <td class="d">2026/11/7</td>
+            <td>11.07「命運石之門」3v3奪盒賽<span class="kind">三對三團體賽</span></td>
+            <td>王杉(猴子 在一起 強大)</td>
+            <td class="n">3</td>
+            <td class="n"><span class="rank champ">冠軍</span></td>
+            <td><span class="none">—</span></td>
+          </tr>
+
+          <tr class="ev launch"><td colspan="6"><span class="d">2025/6/27</span>進擊的巨人 二彈發售</td></tr>
+          <tr class="ev launch"><td colspan="6"><span class="d">2024/6/28</span>進擊的巨人 初彈發售</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="legend" aria-label="圖例">
+      <li><i style="background:var(--ev-score-bar)"></i>分數異動（+ 變強、− 變弱、±0 重新確認）</li>
+      <li><i style="background:var(--ev-launch-bar)"></i>新彈發售・點卡寄出</li>
+      <li><i style="background:var(--ev-init-bar)"></i>初始評分</li>
+    </ul>
+  </section>
+
+  <p class="foot">範例數字只依目前看得到的前 100 列資料整理，正式頁面會用完整紀錄。出場率要用全部賽事計算，這裡先留空。</p>
+</main>
+</body>
+</html>

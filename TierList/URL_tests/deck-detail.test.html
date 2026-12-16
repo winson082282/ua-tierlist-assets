@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>Deck detail tests</title>
+<pre id="result">Running…</pre>
+<iframe id="app" src="../UA天梯表網頁.html" width="430" height="800"></iframe>
+<script>
+(async function () {
+    'use strict';
+    const result = document.getElementById('result');
+    let passed = 0;
+    function assert(condition, message) {
+        if (!condition) throw new Error(message);
+        passed++;
+    }
+    async function waitFor(test, label) {
+        for (let i = 0; i < 400; i++) {
+            if (test()) return;
+            await new Promise(function (resolve) { setTimeout(resolve, 50); });
+        }
+        throw new Error('Timed out: ' + label);
+    }
+    try {
+        const frame = document.getElementById('app');
+        await waitFor(function () {
+            const d = frame.contentDocument;
+            return d && d.getElementById('selection-status') &&
+                d.getElementById('selection-status').textContent.includes('資料載入完成');
+        }, 'page initialization');
+        const w = frame.contentWindow;
+        const d = frame.contentDocument;
+        const cards = w.eval('allCards');
+        const first = cards.find(function (card) { return card.id === 'AOT-Y02'; });
+        const second = cards.find(function (card) { return card.id === 'AOT-G02'; });
+        assert(first && second, 'Fixture decks exist');
+        assert(w.parseCSVObjects('a,b\r\n"one,\ntwo","x""y"\r\n', ['a', 'b'])[0].a === 'one,\ntwo',
+            'CSV supports quoted commas and newlines');
+        assert(w.parseCSVObjects('a,b\n1,0\n', ['a', 'b'])[0].b === '0', 'CSV preserves zero');
+        assert(w.detailDateKey('2026/11/7') === w.detailDateKey('2026-11-07'), 'Date formats normalize');
+        let invalidDate = false;
+        try { w.detailDateKey('2026/2/30'); } catch (error) { invalidDate = true; }
+        assert(invalidDate, 'Invalid dates are rejected');
+        assert(!w.youtubeVideoId('https://youtube.com.example.org/watch?v=LYliO-WeHdo'), 'Reject spoofed YouTube host');
+
+        const dialog = d.getElementById('deck-detail-dialog');
+        d.querySelector('[data-deck-id="AOT-Y02"] img').click();
+        await waitFor(function () {
+            return w.eval('detailSources.details.rows !== null && detailSources.events.rows !== null');
+        }, 'live detail sources');
+        const sources = w.eval('detailSources');
+        const liveDetails = sources.details.rows.filter(function (row) { return row['牌組ID'] === first.id; });
+        const liveEvents = sources.events.rows.filter(function (row) {
+            return (row['範圍'] === '牌組' && row['代碼'] === first.id) ||
+                (row['範圍'] === '系列' && row['代碼'] === first.series);
+        });
+        assert(d.querySelectorAll('#deck-detail-history tr').length === liveDetails.length + liveEvents.length,
+            'Live timeline contains every matching tournament and event');
+        assert(liveDetails.filter(function (row) { return row.dateKey === 20260620; }).length ===
+            Array.from(d.querySelectorAll('#deck-detail-history tr:not(.deck-detail-event)')).filter(function (row) {
+                return w.detailDateKey(row.cells[0].textContent) === 20260620;
+            }).length, 'Live same-day tournament records are retained');
+        assert(Array.from(d.querySelectorAll('#deck-detail-stats strong')).map(function (node) {
+            return node.textContent;
+        }).join('|') === first.statistics.map(function (value) { return value || '—'; }).join('|'),
+            'Live statistics match the score sheet');
+        assert(d.querySelectorAll('#deck-detail-videos a').length ===
+            (first.videos ? first.videos.split(';').filter(function (value) { return w.youtubeVideoId(value.trim()); }).length : 0),
+            'Live videos are displayed');
+        const liveSummary = 'live AOT-Y02: score ' + first.score + ', stats ' + first.statistics.join(', ') +
+            ', tournaments ' + liveDetails.length + ', events ' + liveEvents.length +
+            ', 2026/6/20 ' + liveDetails.filter(function (row) { return row.dateKey === 20260620; }).length;
+        dialog.close();
+        sources.details.rows = null;
+        sources.events.rows = null;
+
+        const details = '牌組ID,日期,賽事種類,賽事,選手(隊伍),歷史分數,名次,混合牌組\n' +
+            'AOT-Y02,2026/11/7,三對三,測試賽,,0,,\n' +
+            'AOT-Y02,2026/11/7,三對三,測試賽,,0,,\n' +
+            'AOT-G02,2026/11/8,其他,另一場,,3,,AOT-Y02\n';
+        const events = '日期,事件類型,範圍,代碼,標題,新分\n' +
+            '2026/11/7,分數異動,牌組,AOT-Y02,分數異動 +1,0\n' +
+            '2026/12/31,點卡寄出,系列,AOT,系列事件,\n' +
+            '2026/12/31,點卡寄出,系列,ARK,無關事件,\n';
+        const nativeFetch = w.fetch;
+        let attempts = 0;
+        w.fetch = function (url) {
+            if (String(url).includes('gid=1424029344')) {
+                attempts++;
+                if (attempts === 1) return Promise.reject(new Error('simulated failure'));
+                return Promise.resolve(new w.Response(details, { status: 200 }));
+            }
+            if (String(url).includes('gid=245549481')) {
+                return Promise.resolve(new w.Response(events, { status: 200 }));
+            }
+            return nativeFetch.apply(this, arguments);
+        };
+        first.href = 'https://example.com/article';
+        first.statistics = ['0', '0', '0', '0.00%', ''];
+        first.videos = 'https://www.youtube.com/watch?v=LYliO-WeHdo;https://youtu.be/cBN94-GfAR4';
+        d.querySelector('[data-deck-id="AOT-Y02"] img').click();
+        assert(dialog.open && d.getElementById('deck-detail-title').textContent === first.id, 'View click opens detail');
+        await waitFor(function () { return d.getElementById('deck-detail-source-status').textContent.includes('載入失敗'); }, 'source failure');
+        assert(d.getElementById('deck-detail-history').textContent.includes('系列事件'), 'Other source survives failure');
+        d.querySelector('#deck-detail-source-status button').click();
+        await waitFor(function () { return d.querySelectorAll('#deck-detail-history tr').length === 4; }, 'retry');
+        const rows = Array.from(d.querySelectorAll('#deck-detail-history tr'));
+        assert(rows[0].textContent.includes('系列事件') && rows[1].textContent.includes('分數異動'),
+            'Dates descend and same-day event precedes tournament');
+        assert(rows[1].textContent.includes('新分 0'), 'Event zero score is visible');
+        assert(rows[2].textContent.includes('測試賽') && rows[3].textContent.includes('測試賽'),
+            'Identical tournament entries remain separate');
+        assert(!d.getElementById('deck-detail-history').textContent.includes('無關事件'), 'Unrelated series excluded');
+        assert(d.querySelector('#deck-detail-stats strong').textContent === '0' &&
+            d.getElementById('deck-detail-stats').textContent.includes('0.00%'), 'Stats preserve zero and formatted percentages');
+        assert(d.getElementById('deck-detail-article').href === first.href, 'Article link stays available');
+        const links = Array.from(d.querySelectorAll('#deck-detail-videos a'));
+        assert(links.length === 2 && links[0].href.includes('LYliO-WeHdo') &&
+            links[1].href.includes('cBN94-GfAR4') && links[0].target === '_blank', 'Videos retain order and open new tab');
+        first.href = 'javascript:alert(1)';
+        first.videos += ';https://example.com/not-youtube';
+        w.openDeckDetail(first);
+        assert(!d.getElementById('deck-detail-article').hidden &&
+            !d.getElementById('deck-detail-article').hasAttribute('href') &&
+            d.getElementById('deck-detail-article').textContent.includes('無效'), 'Invalid article URL is reported');
+        assert(d.getElementById('deck-detail-videos-status').textContent.includes('1 筆') &&
+            d.querySelectorAll('#deck-detail-videos a').length === 2, 'Invalid video is reported without hiding valid videos');
+
+        const container = d.querySelector('.tier-list-container');
+        const host = d.createElement('div');
+        const outer = d.createElement('div');
+        const post = d.createElement('div');
+        host.className = 'content';
+        outer.className = 'content-outer';
+        outer.style.maxWidth = '960px';
+        post.className = 'post-body entry-content';
+        [false, true].forEach(function (blogger) {
+            if (blogger) {
+                container.before(host);
+                host.appendChild(outer);
+                outer.appendChild(post);
+                post.appendChild(container);
+                d.body.classList.add('tier-list-blogger-host');
+                container.classList.add('in-blogger-host');
+            }
+            [430, 1600].forEach(function (width) {
+                frame.width = String(width);
+                const rect = dialog.getBoundingClientRect();
+                const viewport = d.documentElement.clientWidth;
+                assert(rect.width <= viewport && Math.abs(rect.left - (viewport - rect.width) / 2) < 2,
+                    'Dialog fits and centers at ' + width + 'px, Blogger=' + blogger +
+                    ': left=' + rect.left + ', width=' + rect.width + ', viewport=' + viewport);
+                if (width === 430) {
+                    const scroller = d.querySelector('.deck-detail-table-scroll');
+                    assert(scroller.scrollWidth > scroller.clientWidth, 'Mobile history scrolls horizontally, Blogger=' + blogger);
+                    const videos = d.getElementById('deck-detail-videos');
+                    assert(videos.scrollWidth > videos.clientWidth, 'Mobile videos scroll horizontally, Blogger=' + blogger);
+                }
+            });
+        });
+        host.before(container);
+        host.remove();
+        d.body.classList.remove('tier-list-blogger-host');
+        container.classList.remove('in-blogger-host');
+        frame.width = '430';
+        w.openDeckDetail(second);
+        assert(d.getElementById('deck-detail-history').textContent.includes('另一場') &&
+            !d.getElementById('deck-detail-history').textContent.includes('測試賽'), 'Switch deck filters cached history');
+        const emptyCard = Object.assign({}, second, { id: 'TEST-NO-DATA', series: 'TEST', videos: '', href: '' });
+        w.openDeckDetail(emptyCard);
+        assert(!d.getElementById('deck-detail-history-empty').hidden &&
+            d.getElementById('deck-detail-videos-status').textContent.includes('暫無') &&
+            d.getElementById('deck-detail-article').hidden, 'Empty history and videos show empty states');
+
+        sources.details.rows = null;
+        sources.events.rows = null;
+        const pending = {};
+        w.fetch = function (url) {
+            const key = String(url).includes('gid=1424029344') ? 'details' : 'events';
+            return new Promise(function (resolve) { pending[key] = resolve; });
+        };
+        dialog.close();
+        w.openDeckDetail(first);
+        w.openDeckDetail(second);
+        pending.details(new w.Response(details, { status: 200 }));
+        pending.events(new w.Response(events, { status: 200 }));
+        await waitFor(function () { return d.getElementById('deck-detail-history').textContent.includes('另一場'); }, 'pending source and reopened dialog');
+        assert(dialog.open && d.getElementById('deck-detail-title').textContent === second.id &&
+            !d.getElementById('deck-detail-history').textContent.includes('測試賽'),
+            'Reopening and switching while loading preserves the active deck');
+        d.getElementById('deck-detail-close').click();
+        d.querySelector('input[name="selection-mode"][value="draw"]').click();
+        d.querySelector('[data-deck-id="AOT-Y02"] img').click();
+        assert(!dialog.open && d.querySelector('[data-deck-id="AOT-Y02"] .deck-card').classList.contains('is-selected'),
+            'Draw mode selects without opening detail');
+        w.fetch = nativeFetch;
+        result.textContent = 'PASS: ' + passed + ' assertions; ' + liveSummary;
+        document.documentElement.dataset.testStatus = 'passed';
+    } catch (error) {
+        result.textContent = 'FAIL: ' + error.stack;
+        document.documentElement.dataset.testStatus = 'failed';
+        console.error(error);
+    }
+}());
+</script>
+</html>

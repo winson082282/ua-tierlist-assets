@@ -3,6 +3,8 @@ const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTjV26EfS
 
 // 選項分頁
 const FILTER_OPTIONS_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTjV26EfSqCY1ztrkCsPVfj3DkKW9Yz_rlYNsjumSrm72yyZGL6eTc-ETFFymI1s-nthf_FVi2OhP2v/pub?gid=2069717497&single=true&output=csv';
+const DECK_DETAILS_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTjV26EfSqCY1ztrkCsPVfj3DkKW9Yz_rlYNsjumSrm72yyZGL6eTc-ETFFymI1s-nthf_FVi2OhP2v/pub?gid=1424029344&single=true&output=csv';
+const DECK_EVENTS_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTjV26EfSqCY1ztrkCsPVfj3DkKW9Yz_rlYNsjumSrm72yyZGL6eTc-ETFFymI1s-nthf_FVi2OhP2v/pub?gid=245549481&single=true&output=csv';
 
 // 顏色映射
 const colorMap = {
@@ -23,6 +25,12 @@ const colorOrder = {
 };
 
 let allCards = []; // 儲存所有牌組資料
+let seriesNames = new Map();
+let activeDetailCard = null;
+const detailSources = {
+    details: { label: '參賽明細', url: DECK_DETAILS_URL, columns: ['牌組ID', '日期', '賽事種類', '賽事', '選手(隊伍)', '歷史分數', '名次', '混合牌組'], rows: null, promise: null, error: null },
+    events: { label: '事件', url: DECK_EVENTS_URL, columns: ['日期', '事件類型', '範圍', '代碼', '標題', '新分'], rows: null, promise: null, error: null }
+};
 let imageObserver = null;
 let currentSortMode = 'color'; // 'color'：顏色優先；'first'：初彈；'latest'：最新彈；'latestPR'：最新彈(含點卡)
 let prioritizeDiffBadge = true; // 是否將有 diff-badge 的卡片排在同分數段最前面
@@ -427,6 +435,7 @@ function bootstrapTierList() {
 
     setupFilterSectionToggle();
     syncFilterSpacerHeight = setupFilterFloatingLayout();
+    setupDeckDetailDialog();
 
     seriesFilterEl = document.getElementById('series-filter');
 
@@ -491,6 +500,9 @@ function bootstrapTierList() {
     ])
     .then(function ([seriesData, cards]) {
             allCards = cards;
+            seriesNames = new Map(seriesData.options.flatMap(function (option) {
+                return option.options || [option];
+            }).map(function (option) { return [option.value, option.label]; }));
             cardsLoaded = true;
             setLoadingText('正在繪製分數表...');
             renderCards(allCards);
@@ -583,25 +595,23 @@ async function loadSeriesFilterOptions() {
 async function loadCardsFromSheet() {
     const csvText = await fetchTextWithProgress(SHEET_CSV_URL, 'sheet-csv');
     setLoadingText('卡片資料成功載入，正在解析...');
-    const lines = csvText.trim().split('\n');
+    const rows = parseCSVObjects(csvText, ['分數', '分數差額', '系列ID', '顏色', '牌組ID', '初彈發售日', '最新彈發售日', '最新彈發售日(含點卡)', '超連結', '參賽次數', '冠軍次數', '上位次數', '出場率', '上位率', '相關影片']);
     const cards = [];
 
-    for (let i = 1; i < lines.length; i++) {
-        const fields = parseCSVLine(lines[i].trim());
-        if (!fields || fields.length < 3) continue;
+    for (const fields of rows) {
 
         //const imgurl = 'https://res.cloudinary.com/mizuoni/image/upload/';
         //const imgurl = 'https://i.postimg.cc/';
         const imgurl = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/DeckIcon/webp-150/';
-        const score = parseInt(fields[1]);
-        const diff = fields[2] ? fields[2].trim() : '';
-        const series = fields[3] ? fields[3].trim() : '';
-        const color = fields[4] ? fields[4].trim() : '';
-        const iconName = fields[5] ? fields[5].trim() : '';
-        const firstReleaseDate = fields[6] ? fields[6].trim() : '';
-        const latestReleaseDate = fields[7] ? fields[7].trim() : '';
-        const latestReleaseDateWithPR = fields[8] ? fields[8].trim() : '';
-        const href = fields[9] ? fields[9].trim() : null;
+        const score = parseInt(fields['分數'], 10);
+        const diff = fields['分數差額'];
+        const series = fields['系列ID'];
+        const color = fields['顏色'];
+        const iconName = fields['牌組ID'];
+        const firstReleaseDate = fields['初彈發售日'];
+        const latestReleaseDate = fields['最新彈發售日'];
+        const latestReleaseDateWithPR = fields['最新彈發售日(含點卡)'];
+        const href = fields['超連結'];
         //const src = iconName ? imgurl + PostimgID + '/' + iconName + '.jpg' : ''; //postimg的語法
         const src = iconName ? imgurl + iconName + '.webp' : '';
 
@@ -614,6 +624,8 @@ async function loadCardsFromSheet() {
                 diff,
                 src,
                 href: href || null,
+                statistics: [fields['參賽次數'], fields['冠軍次數'], fields['上位次數'], fields['出場率'], fields['上位率']],
+                videos: fields['相關影片'],
                 firstReleaseDate,
                 latestReleaseDate,
                 latestReleaseDateWithPR
@@ -701,6 +713,288 @@ function parseCSVLine(line) {
     return fields;
 }
 
+function parseCSVObjects(text, requiredColumns) {
+    const records = [];
+    let row = [];
+    let field = '';
+    let quoted = false;
+    let afterQuote = false;
+    text = text.replace(/^\uFEFF/, '');
+
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (quoted) {
+            if (ch === '"' && text[i + 1] === '"') {
+                field += '"';
+                i++;
+            } else if (ch === '"') {
+                quoted = false;
+                afterQuote = true;
+            } else {
+                field += ch;
+            }
+        } else if (ch === '"' && field === '' && !afterQuote) {
+            quoted = true;
+        } else if (ch === ',' || ch === '\n' || ch === '\r') {
+            row.push(field);
+            field = '';
+            afterQuote = false;
+            if (ch !== ',') {
+                if (ch === '\r' && text[i + 1] === '\n') i++;
+                if (row.some(function (value) { return value.trim() !== ''; })) records.push(row);
+                row = [];
+            }
+        } else if (afterQuote || ch === '"') {
+            throw new Error('CSV 引號格式錯誤。');
+        } else {
+            field += ch;
+        }
+    }
+    if (quoted) throw new Error('CSV 引號未結束。');
+    row.push(field);
+    if (row.some(function (value) { return value.trim() !== ''; })) records.push(row);
+    if (!records.length) throw new Error('CSV 缺少表頭。');
+
+    const headers = records.shift().map(function (value) { return value.trim(); });
+    const indexes = requiredColumns.map(function (column) {
+        const index = headers.indexOf(column);
+        if (index < 0 || headers.indexOf(column, index + 1) !== -1) {
+            throw new Error('CSV 欄位缺少或重複：' + column);
+        }
+        return index;
+    });
+    return records.map(function (values, index) {
+        if (values.length !== headers.length) throw new Error('CSV 第 ' + (index + 2) + ' 筆欄位數不符。');
+        const result = {};
+        requiredColumns.forEach(function (column, i) { result[column] = values[indexes[i]].trim(); });
+        return result;
+    });
+}
+
+function detailDateKey(value) {
+    const match = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec(value);
+    if (!match) throw new Error('日期格式錯誤：' + value);
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+        throw new Error('日期無效：' + value);
+    }
+    return year * 10000 + month * 100 + day;
+}
+
+function safeHttpUrl(value) {
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+    } catch (error) {
+        return null;
+    }
+}
+
+function youtubeVideoId(value) {
+    const safeUrl = safeHttpUrl(value);
+    if (!safeUrl) return null;
+    const url = new URL(safeUrl);
+    let id = null;
+    if (url.hostname === 'youtu.be') {
+        id = url.pathname.slice(1);
+    } else if (['www.youtube.com', 'youtube.com', 'm.youtube.com'].includes(url.hostname)) {
+        if (url.pathname === '/watch') id = url.searchParams.get('v');
+        else if (/^\/(?:shorts|embed)\//.test(url.pathname)) id = url.pathname.split('/')[2];
+    }
+    return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+function loadDetailSource(key) {
+    const source = detailSources[key];
+    if (source.rows) return Promise.resolve(source.rows);
+    if (source.promise) return source.promise;
+    source.error = null;
+    source.promise = fetch(source.url).then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.text();
+    }).then(function (text) {
+        const rows = parseCSVObjects(text, source.columns);
+        rows.forEach(function (row, index) {
+            try {
+                row.dateKey = detailDateKey(row['日期']);
+            } catch (error) {
+                throw new Error('第 ' + (index + 2) + ' 筆：' + error.message);
+            }
+        });
+        source.rows = rows;
+        return rows;
+    }).catch(function (error) {
+        source.error = error;
+        console.error(source.label + '載入失敗：', error);
+        throw error;
+    }).finally(function () {
+        source.promise = null;
+    });
+    return source.promise;
+}
+
+function renderDetailHistory(card) {
+    const body = document.getElementById('deck-detail-history');
+    const status = document.getElementById('deck-detail-source-status');
+    const empty = document.getElementById('deck-detail-history-empty');
+    body.replaceChildren();
+    status.replaceChildren();
+    const entries = [];
+
+    Object.keys(detailSources).forEach(function (key) {
+        const source = detailSources[key];
+        if (!source.rows) {
+            const line = document.createElement('p');
+            line.textContent = source.error ? source.label + '載入失敗。' : '正在載入' + source.label + '…';
+            if (source.error) {
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.textContent = '重試';
+                retry.addEventListener('click', function () { requestDetailSource(key); });
+                line.append(' ', retry);
+            }
+            status.appendChild(line);
+            return;
+        }
+        source.rows.forEach(function (row, index) {
+            const matches = key === 'details'
+                ? row['牌組ID'] === card.id
+                : (row['範圍'] === '牌組' && row['代碼'] === card.id) ||
+                    (row['範圍'] === '系列' && row['代碼'] === card.series);
+            if (matches) entries.push({ type: key, row: row, index: index });
+        });
+    });
+
+    entries.sort(function (a, b) {
+        return b.row.dateKey - a.row.dateKey ||
+            (a.type === b.type ? a.index - b.index : (a.type === 'events' ? -1 : 1));
+    });
+    entries.forEach(function (entry) {
+        const tr = document.createElement('tr');
+        if (entry.type === 'events') {
+            tr.className = 'deck-detail-event';
+            const td = document.createElement('td');
+            td.colSpan = 6;
+            td.textContent = entry.row['日期'] + '　' + entry.row['標題'] +
+                (entry.row['新分'] !== '' ? '　新分 ' + entry.row['新分'] : '');
+            tr.appendChild(td);
+        } else {
+            const values = [entry.row['日期'], entry.row['賽事'], entry.row['選手(隊伍)'],
+                entry.row['歷史分數'], entry.row['名次'], entry.row['混合牌組']];
+            values.forEach(function (value, index) {
+                const td = document.createElement('td');
+                td.textContent = value === '' ? '—' : value;
+                if (index === 1 && entry.row['賽事種類']) {
+                    const kind = document.createElement('span');
+                    kind.className = 'deck-detail-kind';
+                    kind.textContent = entry.row['賽事種類'];
+                    td.appendChild(kind);
+                }
+                tr.appendChild(td);
+            });
+        }
+        body.appendChild(tr);
+    });
+    empty.hidden = entries.length > 0 || Object.keys(detailSources).some(function (key) {
+        return !detailSources[key].rows;
+    });
+}
+
+function requestDetailSource(key) {
+    const promise = loadDetailSource(key);
+    if (activeDetailCard) renderDetailHistory(activeDetailCard);
+    promise.then(function () {
+        if (activeDetailCard) renderDetailHistory(activeDetailCard);
+    }, function () {
+        if (activeDetailCard) renderDetailHistory(activeDetailCard);
+    });
+}
+
+function renderDetailVideos(card) {
+    const container = document.getElementById('deck-detail-videos');
+    const status = document.getElementById('deck-detail-videos-status');
+    container.replaceChildren();
+    const urls = (card.videos || '').split(';').map(function (value) { return value.trim(); }).filter(Boolean);
+    let invalid = 0;
+    urls.forEach(function (value) {
+        const id = youtubeVideoId(value);
+        if (!id) {
+            invalid++;
+            console.error('相關影片網址無效：', value);
+            return;
+        }
+        const link = document.createElement('a');
+        link.href = safeHttpUrl(value);
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.setAttribute('aria-label', '在 YouTube 開啟影片 ' + id);
+        const img = document.createElement('img');
+        img.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
+        img.alt = 'YouTube 影片縮圖';
+        img.loading = 'lazy';
+        link.appendChild(img);
+        container.appendChild(link);
+    });
+    status.textContent = invalid ? '有 ' + invalid + ' 筆影片網址無效，無法顯示。' :
+        (urls.length ? '' : '暫無相關影片。');
+}
+
+function openDeckDetail(card) {
+    const dialog = document.getElementById('deck-detail-dialog');
+    activeDetailCard = card;
+    document.getElementById('deck-detail-image').src = card.src;
+    document.getElementById('deck-detail-title').textContent = card.id;
+    document.getElementById('deck-detail-subtitle').textContent = (seriesNames.get(card.series) || card.series) + '・' + card.color;
+    document.getElementById('deck-detail-score').textContent = card.score;
+    const article = document.getElementById('deck-detail-article');
+    const articleUrl = card.href && safeHttpUrl(card.href);
+    article.hidden = !card.href;
+    article.textContent = articleUrl ? '查看構築文章 ↗' : '構築文章網址無效。';
+    if (articleUrl) article.href = articleUrl;
+    else {
+        article.removeAttribute('href');
+        if (card.href) console.error('構築文章網址無效：', card.href);
+    }
+    const stats = document.getElementById('deck-detail-stats');
+    stats.replaceChildren();
+    ['參賽次數', '冠軍次數', '上位次數', '出場率', '上位率'].forEach(function (label, index) {
+        const item = document.createElement('div');
+        const value = document.createElement('strong');
+        const caption = document.createElement('span');
+        value.textContent = card.statistics && card.statistics[index] !== '' ? card.statistics[index] : '—';
+        caption.textContent = label;
+        item.append(value, caption);
+        stats.appendChild(item);
+    });
+    renderDetailVideos(card);
+    renderDetailHistory(card);
+    if (!dialog.open) dialog.showModal();
+    requestDetailSource('details');
+    requestDetailSource('events');
+}
+
+function setupDeckDetailDialog() {
+    const dialog = document.getElementById('deck-detail-dialog');
+    if (!dialog) return;
+    document.getElementById('deck-detail-close').addEventListener('click', function () { dialog.close(); });
+    dialog.addEventListener('close', function () {
+        if (!dialog.open) activeDetailCard = null;
+    });
+    document.getElementById('tier-rows-container').addEventListener('click', function (event) {
+        const trigger = event.target.closest('.deck-detail-trigger');
+        if (!trigger) return;
+        event.preventDefault();
+        const mode = document.querySelector('input[name="selection-mode"]:checked');
+        if (mode && mode.value === 'draw') return;
+        const wrapper = trigger.closest('.deck-card-wrapper');
+        const card = wrapper && allCards.find(function (item) { return item.id === wrapper.dataset.deckId; });
+        if (card) openDeckDetail(card);
+    });
+}
+
 // --- 動態產生分數表 HTML ---
 function renderCards(cards) {
     const scores = [...new Set(cards.map(c => c.score))].sort((a, b) => b - a);
@@ -724,9 +1018,7 @@ function renderCards(cards) {
             const isLazyCard = scoreIndex >= 3;
             const img = buildCardImg(card, isLazyCard);
 
-            const inner = card.href
-                ? `<a href="${card.href}" target="_blank" rel="noopener noreferrer">${img}</a>`
-                : img;
+            const inner = `<a href="#" class="deck-detail-trigger" aria-label="${escapeHtmlAttribute(card.id)} 牌組明細">${img}</a>`;
             const linkBadge = card.href ? `<span class="link-badge" data-html2canvas-ignore="true">🔗</span>` : '';
             const diff = String(card.diff || '').trim().toLowerCase();
             let diffBadge = '';
