@@ -19,11 +19,64 @@
 **牌組明細視窗**：觀看模式點擊牌組圖示即可開啟；抽選模式仍用圖示選取牌組。視窗由上至下分成四個區塊：
 
 - **標題列**：顯示牌組圖示、ID、系列、顏色與目前分數；有構築文章時提供連結。牌組名稱目前以 ID 代替。
-- **數據列**：摘要顯示參賽、冠軍、上位次數及出場率、上位率，方便快速了解表現，也可在未來擴充比較標示。
-- **明細列**：將參賽紀錄與牌組、系列的全部事件合併為時間線，由新到舊排列，同日事件排在賽事之前。事件使用不同底色的合併列；手機上表格可左右滑動。
-- **影片列**：依試算表原有順序橫向排列 YouTube 縮圖，超出寬度時可左右滑動；點擊後另開分頁觀看。
+- **數據列**：以圓環顯示上位率，階梯走勢圖呈現參賽歷史分數、初始評分旗子及分數異動箭頭；同日圖表先事件、後賽事。出場率比較全體有效資料的最高值、平均與並列排名，不受篩選影響，並以最高值為長條滿格。
+- **明細列**：將參賽紀錄與牌組、系列事件合併為時間軸，由新到舊排列，同日事件排在賽事之前。可篩選全部、只看賽事、只看上位或只看事件；篩選不影響走勢圖。時間軸可獨立上下捲動，沒有名次時顯示「參賽」，混合牌組以縮圖顯示。
+- **影片列**：依試算表原有順序橫向排列 YouTube 縮圖、標題及發布日期，超出寬度時可左右滑動；點擊後另開分頁觀看。舊版 CSV 或個別影片缺少標題、日期時仍可觀看，並顯示未提供。
 
 標題、數據與影片主要取自 `V_分數表`，參賽及事件資料分別取自 `V_牌組明細`、`V_事件`。後兩者於首次開啟明細時載入並快取，載入失敗可在視窗內重試。
+
+### 影片資訊欄位
+
+`V_分數表` 保留既有 `相關影片` 網址欄，另可新增 `相關影片資訊` 欄，內容為 JSON 陣列，如 `[{"id":"LYliO-WeHdo","title":"對戰紀錄","publishedAt":"2026-12-10"}]`。網頁以 YouTube ID 對應，影片顯示順序仍由網址欄決定。標題或日期可留空；日期支援 `yyyy-mm-dd` 或 `yyyy/m/d`。無效 JSON、衝突的重複 ID 或無效日期會在影片區提示。
+
+試算表快照的 `M_影片` A、B、D、E 欄分別為影片 ID、發布日期、原始標題及關聯牌組 ID。可於 `V_分數表` 的空白欄位第 1 列輸入 `相關影片資訊`，第 2 列使用以下溢位公式。先確認下方儲存格為空；欄位位置、範圍或試算表語系不同時需調整。此公式**尚未在實際 Google Sheets 驗證**，請先在副本測試並確認 CSV 輸出，再發布：
+
+```text
+=LET(
+  videoIds, 'M_影片'!$A$2:$A$1522,
+  dates, 'M_影片'!$B$2:$B$1522,
+  titles, 'M_影片'!$D$2:$D$1522,
+  decks, 'M_影片'!$E$2:$E$1522,
+  q, CHAR(34),
+  bs, CHAR(92),
+  jsonText, LAMBDA(raw,
+    IF(
+      REGEXMATCH(TO_TEXT(raw), "\x00"),
+      NA(),
+      q & REDUCE(
+        SUBSTITUTE(SUBSTITUTE(TO_TEXT(raw), bs, bs & bs), q, bs & q),
+        SEQUENCE(31),
+        LAMBDA(acc, n, SUBSTITUTE(acc, CHAR(n), bs & "u" & RIGHT("0000" & DEC2HEX(n), 4)))
+      ) & q
+    )
+  ),
+  MAP(F2:F1522, LAMBDA(deck,
+    IF(deck = "", "",
+      LET(
+        hit, ARRAYFORMULA(ISNUMBER(SEARCH(";" & deck & ";", ";" & SUBSTITUTE(decks, " ", "") & ";"))),
+        IF(SUM(ARRAYFORMULA(N(hit))) = 0, "[]",
+          LET(
+            filtered, FILTER({videoIds, dates, titles}, hit),
+            "[" & TEXTJOIN(",", TRUE,
+              MAP(INDEX(filtered, 0, 1), INDEX(filtered, 0, 2), INDEX(filtered, 0, 3),
+                LAMBDA(vid, dt, title,
+                  "{" & q & "id" & q & ":" & jsonText(vid) &
+                  "," & q & "title" & q & ":" & jsonText(title) &
+                  "," & q & "publishedAt" & q & ":" &
+                  jsonText(IF(dt = "", "", IF(ISNUMBER(dt), IF(dt > 0, TEXT(dt, "yyyy-mm-dd"), ""), TO_TEXT(dt)))) &
+                  "}"
+                )
+              )
+            ) & "]"
+          )
+        )
+      )
+    )
+  ))
+)
+```
+
+請特別驗證標題的引號、反斜線、換行、空值、重複影片 ID、無影片牌組及大量資料效能；含 NUL 的文字會觸發公式錯誤。官方說明：[MAP](https://support.google.com/docs/answer/12568985)、[REDUCE](https://support.google.com/docs/answer/12568597)。
 
 分享網址以 `V_系列篩選` D 欄索引及牌組序號位元遮罩編碼；索引可為正整數或 `C` 加數字。1–99 副使用 `.2b` 標記，100 副以上使用 `.2z` 標記並以瀏覽器端 CDN 載入的 fflate 進行 DEFLATE 壓縮。網址附有 CRC-32，可偵測多數資料損毀，但不能防止竄改，也無法偵測系列索引的變更。已發布的系列索引應固定且不可重複使用；修改或重用索引後，舊網址可能失效或指向錯誤系列。舊版 LZ-string 分享網址不再支援。
 

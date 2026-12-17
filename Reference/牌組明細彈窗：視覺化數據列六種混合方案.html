@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>牌組明細彈窗：視覺化數據列六種混合方案</title>
+<meta name="claude:search" content="Six visual and hybrid options for the stats strip of the deck detail popup of a Union Arena tier list page: ring with funnel bars, half gauge, result blocks, stacked bar, twin rings, and ring with score trend dots. Uses sample numbers. Also known as 視覺化數據列方案.">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#eef0f3;--card:#fff;--ink:#1c2230;--muted:#667085;--line:#e3e6ec;--soft:#f5f6f8;
+  --head:#2b3347;--head-ink:#fff;--b1:#b4bcc9;--b2:#3b82f6;--b3:#e08a00;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1116;--card:#171b23;--ink:#e7eaf0;--muted:#9aa3b2;--line:#283040;--soft:#1b212b;
+  --head:#222a3a;--head-ink:#f2f4f8;--b1:#4a5568;--b2:#5b9bff;--b3:#f0a73a;}}
+:root[data-theme="dark"]{
+  --bg:#0e1116;--card:#171b23;--ink:#e7eaf0;--muted:#9aa3b2;--line:#283040;--soft:#1b212b;
+  --head:#222a3a;--head-ink:#f2f4f8;--b1:#4a5568;--b2:#5b9bff;--b3:#f0a73a;}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.55;font-size:15px}
+.wrap{max-width:720px;margin:0 auto;padding:20px 14px 36px}
+.note,.why{color:var(--muted);font-size:13px;margin:0 0 10px}
+h2{font-size:17px;margin:26px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:14px 16px;background:var(--head);color:var(--head-ink)}
+.id{font-size:20px}.sub{font-size:13px;opacity:.85}
+.now{margin-left:auto;font-size:13px}.now b{font-size:26px;margin-left:4px}
+.tabs{display:flex;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tabs div{flex:1;padding:9px;text-align:center;color:var(--muted);border-bottom:3px solid transparent}
+.tabs div.on{color:var(--ink);font-weight:700;border-bottom-color:var(--b3)}
+.stub{padding:12px 16px;color:var(--muted);font-size:13px}
+.blk{padding:14px 16px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:190px}
+.ring{--p:44%;--s:76px;position:relative;width:var(--s);height:var(--s);flex:none;border-radius:50%;background:conic-gradient(var(--b2) 0 var(--p),var(--line) 0);display:grid;place-items:center}
+.ring::before{content:"";position:absolute;inset:calc(var(--s)*.12);border-radius:50%;background:var(--card)}
+.ring span{position:relative;text-align:center;font-size:12px;color:var(--muted);line-height:1.2}
+.ring b{display:block;font-size:17px;color:var(--ink)}
+.fr{display:grid;grid-template-columns:36px 1fr 96px;gap:8px;align-items:center;margin:4px 0;font-size:13px}
+.bar{height:9px;background:var(--soft);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%}
+.fr em{font-style:normal;text-align:right}
+.sm{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.chips span{color:var(--muted)}.chips b{margin-left:5px;color:var(--ink)}
+.gauge{--p:44%;position:relative;width:148px;height:74px;overflow:hidden;flex:none}
+.gauge::before{content:"";position:absolute;left:0;top:0;width:148px;height:148px;border-radius:50%;background:conic-gradient(from -90deg,var(--b2) 0 calc(var(--p)/2),var(--line) 0 50%,transparent 0)}
+.gauge::after{content:"";position:absolute;left:20px;top:20px;width:108px;height:108px;border-radius:50%;background:var(--card)}
+.gauge div{position:absolute;z-index:1;left:0;right:0;bottom:0;text-align:center;line-height:1.2;font-size:12px;color:var(--muted)}
+.gauge b{display:block;font-size:20px;color:var(--ink)}
+.cells{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.cells i{width:20px;height:20px;border-radius:4px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted)}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.stk{display:flex;height:18px;border-radius:9px;overflow:hidden;gap:2px;margin:8px 0}
+.stk i{display:block;height:100%}
+.big{font-size:28px;font-weight:700;line-height:1}
+.two{display:flex;gap:26px;justify-content:center;flex-wrap:wrap;padding:14px 16px 6px}
+.cap{padding:0 16px 14px;text-align:center}
+svg{display:block;width:100%;max-width:300px;height:auto}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p class="note">同一份示意資料：9 場參賽，2 分打 4 場、3 分打 5 場；冠軍 1、其他上位 3、未上位 5；上位率 44%，出場率尚無資料。每個方案只有標題列與分頁籤之間那段不同。</p>
+  <div id="out"></div>
+</main>
+<script>
+const S=[[2,''],[2,'亞軍'],[2,''],[2,''],[3,'四強'],[3,''],[3,'殿軍'],[3,'冠軍'],[3,'']];
+const cl=r=>r==='冠軍'?'b3':r?'b2':'b1';
+const head='<div class="head"><b class="id">AOT-Y02</b><span class="sub">進擊的巨人・黃</span><span class="now">目前分數<b>4</b></span></div>';
+const tabs='<div class="tabs"><div class="on">時間軸 (14)</div><div>影片 (3)</div></div><div class="stub">（下面是時間軸）</div>';
+const ring=(p,big,sm,s)=>'<div class="ring" style="--p:'+p+'%;--s:'+(s||76)+'px"><span><b>'+big+'</b>'+sm+'</span></div>';
+const fr=(l,w,c,v)=>'<div class="fr"><span>'+l+'</span><div class="bar"><i style="width:'+w+'%;background:var(--'+c+')"></i></div><em>'+v+'</em></div>';
+const chips=a=>'<div class="chips">'+a.map(s=>'<div><span>'+s[0]+'</span><b>'+s[1]+'</b></div>').join('')+'</div>';
+const lg='<div class="lg"><span><i style="background:var(--b3)"></i>冠軍</span><span><i style="background:var(--b2)"></i>其他上位</span><span><i style="background:var(--b1)"></i>未上位</span></div>';
+const pts=S.map((e,i)=>[16+i*(268/8),70-(e[0]-1)*24]);
+const V=[
+['方案 F：圓環＋漏斗長條（C＋E）','圓環放上位率，右邊用三條長條交代參賽、上位、冠軍。資訊最完整，也最像儀表板。',
+ '<div class="blk">'+ring(44,'44%','上位率',84)+'<div class="grow">'+fr('參賽',100,'b1','9')+fr('上位',44.4,'b2','4')+fr('冠軍',11.1,'b3','1')+'<p class="sm">出場率：尚無資料</p></div></div>'],
+['方案 G：半圓儀表＋數字','半圓當視覺焦點，比整圈更省高度；右側是四個數字。',
+ '<div class="blk"><div class="gauge" style="--p:44%"><div><b>44%</b>上位率</div></div><div class="grow">'+chips([['參賽','9'],['冠軍','1'],['上位','4'],['出場率','—']])+'</div></div>'],
+['方案 H：戰績方塊','每場參賽一個小方塊（舊到新），顏色代表成績。比數字更有「這副牌的戰績史」的感覺，也看得出最近是不是在走下坡。',
+ '<div class="blk"><div class="grow"><b>9 場參賽（舊到新）</b><div class="cells">'+S.map(e=>'<i style="background:var(--'+cl(e[1])+')" title="'+(e[1]||'未上位')+'"></i>').join('')+'</div>'+lg+'<p class="sm">上位率 44%　出場率 —</p></div></div>'],
+['方案 I：堆疊橫條','一條橫條切成冠軍、其他上位、未上位三段。最簡潔，上位率放右邊當大數字。',
+ '<div class="blk"><div class="grow"><div class="stk"><i style="width:11.1%;background:var(--b3)"></i><i style="width:33.3%;background:var(--b2)"></i><i style="width:55.6%;background:var(--b1)"></i></div>'+lg+chips([['參賽','9'],['冠軍','1'],['其他上位','3'],['未上位','5']])+'</div><div><div class="big">44%</div><span class="sm">上位率　出場率 —</span></div></div>'],
+['方案 J：雙環（上位率＋出場率）','兩個比率並排，數量放下面一行。出場率有資料時，兩個圓環能直接比較；目前沒資料，右邊環是空的。',
+ '<div class="two">'+ring(44,'44%','上位率',84)+ring(0,'—','出場率',84)+'</div><div class="cap">'+chips([['參賽','9'],['冠軍','1'],['上位','4']]).replace('class="chips"','class="chips" style="justify-content:center"')+'</div>'],
+['方案 K：圓環＋分數走勢點','左邊上位率圓環，右邊畫每場參賽時的歷史分數，點的顏色代表成績。看得出「這副牌在什麼分數時打出成績」。',
+ '<div class="blk">'+ring(44,'44%','上位率',84)+'<div class="grow"><svg viewBox="0 0 300 90" role="img" aria-label="歷史分數走勢"><polyline points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="var(--line)" stroke-width="2"/>'+pts.map((p,i)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="6" fill="var(--'+cl(S[i][1])+')"/>').join('')+'<text x="2" y="86" font-size="10" fill="var(--muted)">舊</text><text x="286" y="86" font-size="10" fill="var(--muted)">新</text></svg>'+lg+'<p class="sm">參賽 9　冠軍 1　上位 4　出場率 —</p></div></div>']
+];
+document.getElementById('out').innerHTML=V.map(v=>'<h2>'+v[0]+'</h2><p class="why">'+v[1]+'</p><div class="card">'+head+v[2]+tabs+'</div>').join('');
+</script>
+</body>
+</html>

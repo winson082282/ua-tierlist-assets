@@ -36,6 +36,12 @@
         assert(w.parseCSVObjects('a,b\r\n"one,\ntwo","x""y"\r\n', ['a', 'b'])[0].a === 'one,\ntwo',
             'CSV supports quoted commas and newlines');
         assert(w.parseCSVObjects('a,b\n1,0\n', ['a', 'b'])[0].b === '0', 'CSV preserves zero');
+        assert(!('b' in w.parseCSVObjects('a\n1\n', ['a'], ['b'])[0]) &&
+            w.parseCSVObjects('a,b\n1,info\n', ['a'], ['b'])[0].b === 'info',
+            'CSV supports absent and present optional columns');
+        let duplicateOptional = false;
+        try { w.parseCSVObjects('a,b,b\n1,2,3\n', ['a'], ['b']); } catch (error) { duplicateOptional = true; }
+        assert(duplicateOptional, 'CSV rejects duplicated optional columns');
         assert(w.detailDateKey('2026/11/7') === w.detailDateKey('2026-11-07'), 'Date formats normalize');
         let invalidDate = false;
         try { w.detailDateKey('2026/2/30'); } catch (error) { invalidDate = true; }
@@ -53,15 +59,16 @@
             return (row['範圍'] === '牌組' && row['代碼'] === first.id) ||
                 (row['範圍'] === '系列' && row['代碼'] === first.series);
         });
-        assert(d.querySelectorAll('#deck-detail-history tr').length === liveDetails.length + liveEvents.length,
+        assert(d.querySelectorAll('#deck-detail-history li').length === liveDetails.length + liveEvents.length,
             'Live timeline contains every matching tournament and event');
         assert(liveDetails.filter(function (row) { return row.dateKey === 20260620; }).length ===
-            Array.from(d.querySelectorAll('#deck-detail-history tr:not(.deck-detail-event)')).filter(function (row) {
-                return w.detailDateKey(row.cells[0].textContent) === 20260620;
+            Array.from(d.querySelectorAll('#deck-detail-history li:not(.deck-detail-event)')).filter(function (row) {
+                return w.detailDateKey(row.querySelector('time').textContent) === 20260620;
             }).length, 'Live same-day tournament records are retained');
-        assert(Array.from(d.querySelectorAll('#deck-detail-stats strong')).map(function (node) {
-            return node.textContent;
-        }).join('|') === first.statistics.map(function (value) { return value || '—'; }).join('|'),
+        assert(d.getElementById('deck-detail-placement-rate').textContent === (first.statistics[4] || '—') &&
+            first.statistics.slice(0, 3).every(function (value) {
+                return d.getElementById('deck-detail-stats-summary').textContent.includes(value || '—');
+            }) && d.getElementById('deck-detail-appearance').textContent.includes(first.statistics[3] || '—'),
             'Live statistics match the score sheet');
         assert(d.querySelectorAll('#deck-detail-videos a').length ===
             (first.videos ? first.videos.split(';').filter(function (value) { return w.youtubeVideoId(value.trim()); }).length : 0),
@@ -74,8 +81,11 @@
         sources.events.rows = null;
 
         const details = '牌組ID,日期,賽事種類,賽事,選手(隊伍),歷史分數,名次,混合牌組\n' +
-            'AOT-Y02,2026/11/7,三對三,測試賽,,0,,\n' +
-            'AOT-Y02,2026/11/7,三對三,測試賽,,0,,\n' +
+            'AOT-Y02,2026/11/7,三對三,&#x6E2C;&#35430;賽,A&amp;B,0,,\n' +
+            'AOT-Y02,2026/11/7,三對三,&#x6E2C;&#35430;賽,A&amp;B,0,,\n' +
+            'AOT-Y02,2026/10/3,其他,缺分賽,,, ,\n' +
+            'AOT-Y02,2026/10/2,其他,上位賽,乙,5,四強,UNKNOWN-ID\n' +
+            'AOT-Y02,2026/10/1,其他,冠軍賽,甲,3,冠軍,AOT-G02\n' +
             'AOT-G02,2026/11/8,其他,另一場,,3,,AOT-Y02\n';
         const events = '日期,事件類型,範圍,代碼,標題,新分\n' +
             '2026/11/7,分數異動,牌組,AOT-Y02,分數異動 +1,0\n' +
@@ -95,27 +105,269 @@
             return nativeFetch.apply(this, arguments);
         };
         first.href = 'https://example.com/article';
-        first.statistics = ['0', '0', '0', '0.00%', ''];
+        first.statistics = ['&#48;', '0', '0', '0.00%', '0.00%'];
         first.videos = 'https://www.youtube.com/watch?v=LYliO-WeHdo;https://youtu.be/cBN94-GfAR4';
         d.querySelector('[data-deck-id="AOT-Y02"] img').click();
         assert(dialog.open && d.getElementById('deck-detail-title').textContent === first.id, 'View click opens detail');
         await waitFor(function () { return d.getElementById('deck-detail-source-status').textContent.includes('載入失敗'); }, 'source failure');
         assert(d.getElementById('deck-detail-history').textContent.includes('系列事件'), 'Other source survives failure');
         d.querySelector('#deck-detail-source-status button').click();
-        await waitFor(function () { return d.querySelectorAll('#deck-detail-history tr').length === 4; }, 'retry');
-        const rows = Array.from(d.querySelectorAll('#deck-detail-history tr'));
+        await waitFor(function () { return d.querySelectorAll('#deck-detail-history li').length === 7; }, 'retry');
+        const rows = Array.from(d.querySelectorAll('#deck-detail-history li'));
         assert(rows[0].textContent.includes('系列事件') && rows[1].textContent.includes('分數異動'),
             'Dates descend and same-day event precedes tournament');
         assert(rows[1].textContent.includes('新分 0'), 'Event zero score is visible');
         assert(rows[2].textContent.includes('測試賽') && rows[3].textContent.includes('測試賽'),
             'Identical tournament entries remain separate');
         assert(!d.getElementById('deck-detail-history').textContent.includes('無關事件'), 'Unrelated series excluded');
-        assert(d.querySelector('#deck-detail-stats strong').textContent === '0' &&
-            d.getElementById('deck-detail-stats').textContent.includes('0.00%'), 'Stats preserve zero and formatted percentages');
+        assert(d.getElementById('deck-detail-placement-rate').textContent === '0.00%' &&
+            d.getElementById('deck-detail-stats-summary').textContent.includes('參賽 0') &&
+            d.getElementById('deck-detail-stats').textContent.includes('0.00%'),
+            'Stats decode entities and preserve zero and formatted percentages');
+        assert(rows[2].textContent.includes('A&B') && rows[2].textContent.includes('參賽'),
+            'CSV entities decode and empty ranks show participation');
+        assert(rows[6].querySelector('.deck-detail-mixed img').alt.includes('AOT-G02') &&
+            rows[5].querySelector('.deck-detail-mixed').textContent === 'UNKNOWN-ID',
+            'Mixed decks display a thumbnail or an identifiable fallback');
+        rows[6].querySelector('.deck-detail-mixed img').dispatchEvent(new w.Event('error'));
+        assert(rows[6].querySelector('.deck-detail-mixed').textContent === 'AOT-G02', 'Failed thumbnail retains its ID');
+        const circles = Array.from(d.querySelectorAll('#deck-detail-chart circle'));
+        assert(circles.length === 4 && circles[0].classList.contains('is-champion') &&
+            circles[1].classList.contains('is-placed') && circles[2].classList.contains('is-participated') &&
+            Number(circles[0].getAttribute('cy')) > Number(circles[1].getAttribute('cy')) &&
+            Number(circles[2].getAttribute('cy')) > Number(circles[0].getAttribute('cy')),
+            'Trend shows chronological scores, result colors and zero');
+        const championBadge = rows[6].querySelector('.deck-detail-rank');
+        assert(w.getComputedStyle(championBadge).backgroundColor === w.getComputedStyle(circles[0]).fill &&
+            w.getComputedStyle(championBadge).color === 'rgb(255, 255, 255)',
+            'Champion badge matches the trend point and uses white text');
+        assert(d.getElementById('deck-detail-chart').textContent.includes('1 筆') &&
+            d.querySelector('#deck-detail-chart svg').getAttribute('aria-label').includes('2026/10/1'),
+            'Trend reports omitted scores and has an accessible description');
+        const chartLabel = d.querySelector('#deck-detail-chart svg').getAttribute('aria-label');
+        const appearanceBeforeFilter = d.getElementById('deck-detail-appearance').textContent;
+        assert(Array.from(d.querySelectorAll('[data-detail-filter]')).map(function (button) {
+            return button.textContent;
+        }).join('/') === '全部/只看賽事/只看上位/只看事件', 'Timeline filters appear in the requested order');
+        d.querySelector('[data-detail-filter="tournaments"]').click();
+        assert(d.querySelectorAll('#deck-detail-history li').length === 5 &&
+            !d.querySelector('#deck-detail-history .deck-detail-event') &&
+            d.querySelector('[data-detail-filter="tournaments"]').getAttribute('aria-pressed') === 'true' &&
+            d.querySelector('#deck-detail-chart svg').getAttribute('aria-label') === chartLabel &&
+            d.getElementById('deck-detail-appearance').textContent === appearanceBeforeFilter,
+            'Tournament filter shows all participation records without events or chart changes');
+        d.querySelector('[data-detail-filter="placed"]').click();
+        assert(d.querySelectorAll('#deck-detail-history li').length === 2 &&
+            d.querySelector('#deck-detail-chart svg').getAttribute('aria-label') === chartLabel,
+            'Placed filter excludes other rows without changing the trend');
+        d.querySelector('[data-detail-filter="events"]').click();
+        assert(d.querySelectorAll('#deck-detail-history li').length === 2 &&
+            d.querySelector('[data-detail-filter="events"]').getAttribute('aria-pressed') === 'true',
+            'Event filter shows only events');
+        d.querySelector('[data-detail-filter="all"]').click();
+        const detailRows = sources.details.rows;
+        const sample = detailRows.find(function (row) { return row['牌組ID'] === first.id; });
+        sources.details.rows = ['亞軍', '季軍', '殿軍', '四強'].map(function (rank) {
+            return Object.assign({}, sample, { '名次': rank });
+        });
+        w.renderDetailHistory(first);
+        const placedBadges = Array.from(d.querySelectorAll('#deck-detail-history .deck-detail-rank'));
+        const placedPoints = Array.from(d.querySelectorAll('#deck-detail-chart circle'));
+        assert(placedBadges.length === 4 && placedPoints.length === 4 &&
+            placedBadges.every(function (badge, index) {
+                return badge.classList.contains('is-placed') &&
+                    w.getComputedStyle(badge).backgroundColor === w.getComputedStyle(placedPoints[index]).fill &&
+                    w.getComputedStyle(badge).color === 'rgb(255, 255, 255)';
+            }), 'All non-champion placements use the trend point color');
+        sources.details.rows = [];
+        d.querySelector('[data-detail-filter="tournaments"]').click();
+        assert(!d.getElementById('deck-detail-history-empty').hidden &&
+            d.getElementById('deck-detail-history-empty').textContent.includes('沒有符合') &&
+            !d.querySelector('#deck-detail-history li'),
+            'Tournament filter shows an empty state when only events exist');
+        sources.details.rows = detailRows;
+        d.querySelector('[data-detail-filter="all"]').click();
+        const decoded = d.createElement('span');
+        w.setDetailText(decoded, '&#65;&#x42;&amp;amp;<b>');
+        assert(decoded.textContent === 'AB&amp;<b>' && !decoded.querySelector('b'),
+            'Display entities decode once without creating markup');
         assert(d.getElementById('deck-detail-article').href === first.href, 'Article link stays available');
         const links = Array.from(d.querySelectorAll('#deck-detail-videos a'));
         assert(links.length === 2 && links[0].href.includes('LYliO-WeHdo') &&
             links[1].href.includes('cBN94-GfAR4') && links[0].target === '_blank', 'Videos retain order and open new tab');
+        first.videoMetadata = JSON.stringify([
+            { id: 'cBN94-GfAR4', title: '第二部', publishedAt: '2026/2/30' },
+            { id: 'LYliO-WeHdo', title: '標題 &amp; <b>測試</b>', publishedAt: '2026-03-04' }
+        ]);
+        w.renderDetailVideos(first);
+        const cardsWithInfo = Array.from(d.querySelectorAll('#deck-detail-videos a'));
+        assert(cardsWithInfo[0].querySelector('strong').textContent === '標題 & <b>測試</b>' &&
+            !cardsWithInfo[0].querySelector('b') && cardsWithInfo[0].querySelector('time').dateTime === '2026-03-04' &&
+            cardsWithInfo[1].querySelector('strong').textContent === '第二部' &&
+            d.getElementById('deck-detail-videos-status').textContent.includes('發布日期無效'),
+            'Metadata matches IDs, safely decodes titles and reports invalid dates');
+        first.videoMetadata = JSON.stringify([
+            { id: 'LYliO-WeHdo', title: '甲', publishedAt: '' },
+            { id: 'LYliO-WeHdo', title: '乙', publishedAt: '' }
+        ]);
+        w.renderDetailVideos(first);
+        assert(d.querySelectorAll('#deck-detail-videos a').length === 2 &&
+            d.querySelector('#deck-detail-videos strong').textContent.includes('未提供') &&
+            d.getElementById('deck-detail-videos-status').textContent.includes('內容不一致'),
+            'Conflicting video metadata is reported while links remain available');
+        first.videoMetadata = '{bad';
+        w.renderDetailVideos(first);
+        assert(d.querySelectorAll('#deck-detail-videos a').length === 2 &&
+            d.getElementById('deck-detail-videos-status').textContent.includes('JSON 格式無效'),
+            'Malformed video metadata is reported without hiding videos');
+        first.videoMetadata = undefined;
+
+        const oldAppearance = w.eval('appearanceStatistics');
+        const rateCards = [
+            { id: 'A', statistics: ['', '', '', '4%', ''] },
+            { id: 'B', statistics: ['', '', '', '4.00%', ''] },
+            { id: 'C', statistics: ['', '', '', '2%', ''] },
+            { id: 'D', statistics: ['', '', '', '0%', ''] },
+            { id: 'E', statistics: ['', '', '', '', ''] },
+            { id: 'F', statistics: ['', '', '', '101%', ''] }
+        ];
+        w.testAppearance = w.calculateAppearanceStatistics(rateCards);
+        assert(w.testAppearance.count === 4 && w.testAppearance.max === 4 && w.testAppearance.mean === 2.5 &&
+            w.testAppearance.byId.get('A').rank === 1 && w.testAppearance.byId.get('B').rank === 1 &&
+            w.testAppearance.byId.get('C').rank === 3 && w.testAppearance.byId.get('D').rank === 4,
+            'Appearance statistics include zero, exclude invalid values and use competition ranking');
+        w.eval('appearanceStatistics = window.testAppearance');
+        w.renderDetailAppearance(rateCards[2]);
+        assert(d.querySelector('.deck-detail-appearance-fill').style.width === '50%' &&
+            d.querySelector('.deck-detail-appearance-mean').style.left === '62.5%' &&
+            d.getElementById('deck-detail-appearance').textContent.includes('第 3 名／共 4'),
+            'Appearance bar uses maximum, mean and valid population');
+        w.testAppearance = w.calculateAppearanceStatistics([rateCards[3]]);
+        w.eval('appearanceStatistics = window.testAppearance');
+        w.renderDetailAppearance(rateCards[3]);
+        assert(d.querySelector('.deck-detail-appearance-fill').style.width === '0%' &&
+            d.querySelector('.deck-detail-appearance-mean').style.left === '0%',
+            'All-zero appearance rates do not divide by zero');
+        w.testAppearance = w.calculateAppearanceStatistics([rateCards[4], rateCards[5]]);
+        w.eval('appearanceStatistics = window.testAppearance');
+        w.renderDetailAppearance(rateCards[4]);
+        assert(d.getElementById('deck-detail-appearance').textContent.includes('暫無有效') &&
+            !d.querySelector('.deck-detail-appearance-fill'), 'Missing appearance population is explicit');
+        const categoryCards = Array.from({ length: 20 }, function (_, index) {
+            return { id: String(index), statistics: ['', '', '', (20 - index) + '%', ''] };
+        });
+        w.testAppearance = w.calculateAppearanceStatistics(categoryCards);
+        w.eval('appearanceStatistics = window.testAppearance');
+        const categories = [1, 5, 6].map(function (index) {
+            w.renderDetailAppearance(categoryCards[index]);
+            return d.querySelector('.deck-detail-appearance-tag').textContent;
+        });
+        assert(categories.join('/') === '熱門/常見/少見',
+            'Appearance categories follow the rounded 10% and 30% boundaries');
+        w.oldAppearance = oldAppearance;
+        w.eval('appearanceStatistics = window.oldAppearance');
+        w.renderDetailAppearance(first);
+
+        const originalDetails = sources.details.rows;
+        const originalEvents = sources.events.rows;
+        const trendDetails = '牌組ID,日期,賽事種類,賽事,選手(隊伍),歷史分數,名次,混合牌組\n' +
+            'AOT-Y02,2024/1/1,賽事,初始前,甲,0,,\n' +
+            'AOT-Y02,2024/1/3,賽事,同日賽事,乙,2,冠軍,\n' +
+            'AOT-Y02,2024/1/5,賽事,平分賽事,丙,1,,\n';
+        const trendEvents = '日期,事件類型,範圍,代碼,標題,新分\n' +
+            '2024/1/2,初始評分,牌組,AOT-Y02,初始評分,0\n' +
+            '2024/1/3,分數異動,牌組,AOT-Y02,分數異動 +2,2\n' +
+            '2024/1/4,分數異動,牌組,AOT-Y02,分數異動 -1,1\n' +
+            '2024/1/5,分數異動,牌組,AOT-Y02,分數異動 ±0,1\n';
+        sources.details.rows = w.parseCSVObjects(trendDetails, sources.details.columns);
+        sources.events.rows = w.parseCSVObjects(trendEvents, sources.events.columns);
+        sources.details.rows.concat(sources.events.rows).forEach(function (row) { row.dateKey = w.detailDateKey(row['日期']); });
+        w.renderDetailHistory(first);
+        const trendSvg = d.querySelector('#deck-detail-chart svg');
+        const descriptions = Array.from(trendSvg.querySelectorAll('g > title')).map(function (title) { return title.textContent; });
+        assert(trendSvg.querySelectorAll('.deck-detail-trend-flag').length === 1 &&
+            trendSvg.querySelectorAll('.deck-detail-trend-arrow').length === 2 &&
+            trendSvg.textContent.includes('±0') && trendSvg.querySelectorAll('circle').length === 3,
+            'Trend displays initial flag, up and down arrows, zero change and all tournaments');
+        assert(descriptions[0].includes('2024/1/1') && descriptions[1].includes('初始評分') &&
+            descriptions[2].includes('+2') && descriptions[3].includes('冠軍'),
+            'Trend keeps pre-initial tournaments and places same-day events first');
+        const stepLine = trendSvg.querySelector('.deck-detail-trend-line');
+        assert(stepLine.getAttribute('d').includes('H') && stepLine.getAttribute('d').includes('V') &&
+            stepLine.getAttribute('stroke-width') === '2' && trendSvg.querySelector('circle').getAttribute('r') === '6' &&
+            trendSvg.querySelector('text').getAttribute('font-size') === '10',
+            'Trend uses steps while retaining existing line, point and font sizes');
+        const box = trendSvg.getBBox();
+        assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= trendSvg.viewBox.baseVal.width &&
+            box.y + box.height <= trendSvg.viewBox.baseVal.height, 'Trend markers fit inside the SVG');
+        for (let i = 0; i < 4; i++) sources.events.rows.push(Object.assign({}, sources.events.rows[3]));
+        w.renderDetailHistory(first);
+        const longTrend = d.querySelector('#deck-detail-chart svg');
+        const pointWidth = longTrend.querySelector('circle').getBoundingClientRect().width;
+        const expectedWidth = 12 * Math.min(1, d.getElementById('deck-detail-chart').clientWidth / 300);
+        assert(longTrend.viewBox.baseVal.width > 300 && Math.abs(pointWidth - expectedWidth) < 0.1,
+            'Extra events retain the original tournament point scale');
+        sources.events.rows.splice(-4);
+        const savedTrendDetails = sources.details.rows;
+        const savedTrendEvents = sources.events.rows;
+        sources.details.rows = [
+            Object.assign({}, savedTrendDetails[0], { '歷史分數': '3' }),
+            Object.assign({}, savedTrendDetails[1], { '歷史分數': '6' })
+        ];
+        sources.events.rows = [];
+        w.renderDetailStats(first);
+        const gridSvg = d.querySelector('#deck-detail-chart svg');
+        const gridLabels = Array.from(gridSvg.querySelectorAll('.deck-detail-trend-grid-label'));
+        const gridLines = Array.from(gridSvg.querySelectorAll('.deck-detail-trend-grid-line'));
+        const gridPoints = gridSvg.querySelectorAll('circle');
+        assert(gridLabels.map(function (label) { return label.textContent; }).join(',') === '6,5,4,3' &&
+            gridLines.length === 4 && gridLines.every(function (line, index) {
+                return line.getAttribute('stroke-dasharray') &&
+                    Number(gridLabels[index].getAttribute('y')) === Number(line.getAttribute('y1')) + 3;
+            }) &&
+            gridLines[0].getAttribute('y1') === gridPoints[1].getAttribute('cy') &&
+            gridLines[3].getAttribute('y1') === gridPoints[0].getAttribute('cy'),
+            'Trend grid shows every integer between scores and aligns with points');
+        sources.details.rows[0]['歷史分數'] = '3.5';
+        sources.details.rows[1]['歷史分數'] = '4.5';
+        w.renderDetailStats(first);
+        assert(Array.from(d.querySelectorAll('#deck-detail-chart .deck-detail-trend-grid-label'))
+            .map(function (label) { return label.textContent; }).join(',') === '4.5,4,3.5',
+            'Trend grid retains fractional endpoints and displays intermediate integers');
+        sources.details.rows = [sources.details.rows[0]];
+        w.renderDetailStats(first);
+        assert(d.querySelectorAll('#deck-detail-chart .deck-detail-trend-grid-line').length === 1,
+            'A single score has one grid line');
+        sources.details.rows = savedTrendDetails;
+        sources.events.rows = savedTrendEvents;
+        const invalidEvent = Object.assign({}, sources.events.rows[0], {
+            '事件類型': '分數異動', '標題': '分數異動 ?', '新分': '3'
+        });
+        sources.events.rows.push(invalidEvent);
+        w.renderDetailHistory(first);
+        assert(d.getElementById('deck-detail-chart').textContent.includes('1 筆分數事件資料無效'),
+            'Invalid score events are reported without fabricating markers');
+        sources.events.rows[1]['標題'] = '分數異動 +1';
+        w.renderDetailHistory(first);
+        assert(d.getElementById('deck-detail-chart').textContent.includes('分數紀錄不連續'),
+            'Conflicting score records are reported instead of joined as a continuous trend');
+        sources.details.rows = [];
+        w.renderDetailHistory(first);
+        assert(d.querySelector('#deck-detail-chart .deck-detail-trend-flag') &&
+            !d.querySelector('#deck-detail-chart circle'), 'Events render even when no tournaments exist');
+        sources.details.rows = w.parseCSVObjects(trendDetails, sources.details.columns);
+        sources.details.rows.forEach(function (row) { row.dateKey = w.detailDateKey(row['日期']); });
+        sources.events.rows = null;
+        sources.events.error = new Error('test failure');
+        w.renderDetailHistory(first);
+        assert(d.querySelector('#deck-detail-chart circle') &&
+            d.getElementById('deck-detail-chart').textContent.includes('事件載入失敗'),
+            'Tournament trend remains visible when event loading fails');
+        sources.details.rows = originalDetails;
+        sources.events.rows = originalEvents;
+        sources.events.error = null;
+        w.renderDetailHistory(first);
+
         first.href = 'javascript:alert(1)';
         first.videos += ';https://example.com/not-youtube';
         w.openDeckDetail(first);
@@ -141,6 +393,8 @@
                 post.appendChild(container);
                 d.body.classList.add('tier-list-blogger-host');
                 container.classList.add('in-blogger-host');
+                dialog.close();
+                w.openDeckDetail(first);
             }
             [430, 1600].forEach(function (width) {
                 frame.width = String(width);
@@ -150,8 +404,8 @@
                     'Dialog fits and centers at ' + width + 'px, Blogger=' + blogger +
                     ': left=' + rect.left + ', width=' + rect.width + ', viewport=' + viewport);
                 if (width === 430) {
-                    const scroller = d.querySelector('.deck-detail-table-scroll');
-                    assert(scroller.scrollWidth > scroller.clientWidth, 'Mobile history scrolls horizontally, Blogger=' + blogger);
+                    const scroller = d.querySelector('.deck-detail-timeline-scroll');
+                    assert(scroller.scrollHeight > scroller.clientHeight, 'Mobile timeline scrolls vertically, Blogger=' + blogger);
                     const videos = d.getElementById('deck-detail-videos');
                     assert(videos.scrollWidth > videos.clientWidth, 'Mobile videos scroll horizontally, Blogger=' + blogger);
                 }
@@ -162,14 +416,38 @@
         d.body.classList.remove('tier-list-blogger-host');
         container.classList.remove('in-blogger-host');
         frame.width = '430';
+        d.querySelector('[data-detail-filter="events"]').click();
         w.openDeckDetail(second);
         assert(d.getElementById('deck-detail-history').textContent.includes('另一場') &&
             !d.getElementById('deck-detail-history').textContent.includes('測試賽'), 'Switch deck filters cached history');
+        assert(d.querySelector('[data-detail-filter="all"]').getAttribute('aria-pressed') === 'true',
+            'Opening another deck resets the timeline filter');
         const emptyCard = Object.assign({}, second, { id: 'TEST-NO-DATA', series: 'TEST', videos: '', href: '' });
         w.openDeckDetail(emptyCard);
         assert(!d.getElementById('deck-detail-history-empty').hidden &&
             d.getElementById('deck-detail-videos-status').textContent.includes('暫無') &&
             d.getElementById('deck-detail-article').hidden, 'Empty history and videos show empty states');
+
+        const savedDetails = sources.details.rows;
+        const zeroRow = savedDetails.find(function (row) { return row['牌組ID'] === first.id && row['歷史分數'] === '0'; });
+        sources.details.rows = [zeroRow];
+        first.statistics[4] = '';
+        w.openDeckDetail(first);
+        assert(d.querySelectorAll('#deck-detail-chart circle').length === 1 &&
+            d.getElementById('deck-detail-placement-rate').textContent === '—' &&
+            d.getElementById('deck-detail-ring').style.getPropertyValue('--rate') === '0%',
+            'Single zero-score record and missing placement rate render safely');
+        sources.details.rows = [zeroRow, Object.assign({}, zeroRow)];
+        w.openDeckDetail(first);
+        const equalPoints = d.querySelectorAll('#deck-detail-chart circle');
+        assert(equalPoints.length === 2 && equalPoints[0].getAttribute('cy') === equalPoints[1].getAttribute('cy'),
+            'Equal scores render at the same height');
+        first.statistics[4] = '120%';
+        w.openDeckDetail(first);
+        assert(d.getElementById('deck-detail-stats-summary').textContent.includes('上位率資料無效') &&
+            d.getElementById('deck-detail-ring').style.getPropertyValue('--rate') === '0%',
+            'Invalid placement rates are reported rather than plotted');
+        sources.details.rows = savedDetails;
 
         sources.details.rows = null;
         sources.events.rows = null;

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>牌組明細彈窗：時間軸＋影片分頁</title>
+<meta name="claude:search" content="Mock-up of the chosen deck detail popup design for a Union Arena tier list page: a stats strip, two tabs for timeline and videos, filter chips, and a fixed-height scrolling vertical timeline with merged event rows. Uses sample data, not real results. Also known as 牌組明細彈窗定稿範例.">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#eef0f3;--card:#fff;--ink:#1c2230;--muted:#667085;--line:#e3e6ec;--soft:#f5f6f8;
+  --head:#2b3347;--head-ink:#fff;
+  --ev-score:#eaf2ff;--ev-score-bar:#3b82f6;--ev-launch:#fff3dc;--ev-launch-bar:#e08a00;
+  --ev-init:#eef1f5;--ev-init-bar:#8b95a7;
+  --gold:#fdecb4;--gold-ink:#7a5200;--rank:#eceff4;--rank-ink:#2b3347;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1116;--card:#171b23;--ink:#e7eaf0;--muted:#9aa3b2;--line:#283040;--soft:#1b212b;
+  --head:#222a3a;--head-ink:#f2f4f8;
+  --ev-score:#12233d;--ev-score-bar:#5b9bff;--ev-launch:#2c2210;--ev-launch-bar:#f0a73a;
+  --ev-init:#1d2431;--ev-init-bar:#7b8599;
+  --gold:#3d3010;--gold-ink:#f6d27a;--rank:#232b3a;--rank-ink:#d7dce6;}}
+:root[data-theme="dark"]{
+  --bg:#0e1116;--card:#171b23;--ink:#e7eaf0;--muted:#9aa3b2;--line:#283040;--soft:#1b212b;
+  --head:#222a3a;--head-ink:#f2f4f8;
+  --ev-score:#12233d;--ev-score-bar:#5b9bff;--ev-launch:#2c2210;--ev-launch-bar:#f0a73a;
+  --ev-init:#1d2431;--ev-init-bar:#7b8599;
+  --gold:#3d3010;--gold-ink:#f6d27a;--rank:#232b3a;--rank-ink:#d7dce6;}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.55;font-size:15px}
+.wrap{max-width:760px;margin:0 auto;padding:20px 14px 36px}
+.note{color:var(--muted);font-size:13px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:14px 16px;background:var(--head);color:var(--head-ink)}
+.id{font-size:20px}.sub{font-size:13px;opacity:.85}
+.now{margin-left:auto;font-size:13px}.now b{font-size:26px;margin-left:4px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line)}
+.stats div{padding:10px 6px;text-align:center;border-right:1px solid var(--line)}
+.stats div:last-child{border-right:0}
+.stats b{display:block;font-size:18px}.stats span{font-size:12px;color:var(--muted)}
+@media (max-width:520px){.stats{grid-template-columns:repeat(3,1fr)}.stats div:nth-child(3){border-right:0}.stats div:nth-child(-n+3){border-bottom:1px solid var(--line)}}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:10px;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font:inherit;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink);font-weight:700;border-bottom-color:var(--ev-launch-bar)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px 4px}
+.chip{border:1px solid var(--line);border-radius:99px;padding:4px 12px;background:none;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--head);color:var(--head-ink);border-color:var(--head)}
+.cap{margin:0;padding:4px 16px 8px;color:var(--muted);font-size:12.5px}
+.rank{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--rank);color:var(--rank-ink);font-size:13px}
+.rank.champ{background:var(--gold);color:var(--gold-ink);font-weight:700}
+.sc{font-weight:700;margin-right:6px}
+small{display:block;color:var(--muted);font-size:12.5px}
+.fix{max-height:min(340px,46vh);overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line)}
+.tl{list-style:none;margin:0;padding:14px 16px 4px 30px;position:relative}
+.tl::before{content:"";position:absolute;left:19px;top:14px;bottom:14px;width:2px;background:var(--line)}
+.tl li{position:relative;display:grid;grid-template-columns:82px 1fr auto;gap:8px;align-items:center;margin:0 0 10px;padding:8px 10px;border-radius:8px;border:1px solid var(--line)}
+.tl li::before{content:"";position:absolute;left:-17px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--dot,var(--muted));box-shadow:0 0 0 3px var(--card)}
+.tl li.ev{border-color:transparent;font-size:13.5px}
+.tl .score{--dot:var(--ev-score-bar);background:var(--ev-score)}
+.tl .launch{--dot:var(--ev-launch-bar);background:var(--ev-launch)}
+.tl .init{--dot:var(--ev-init-bar);background:var(--ev-init)}
+.tl time{color:var(--muted);font-size:13px}
+@media (max-width:520px){.tl li{grid-template-columns:1fr auto}.tl time{grid-column:1/-1}}
+.vids{display:flex;gap:10px;overflow-x:auto;padding:14px 16px 6px}
+.vid{flex:0 0 200px}
+.thumb{aspect-ratio:16/9;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:6px;font-size:26px;color:var(--muted)}
+.vid span{display:block;margin-top:4px;font-size:13px}
+.none{padding:18px 16px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p class="note">定稿版型：統計列固定在上方，下面分「時間軸」與「影片」兩個分頁；時間軸分頁有篩選按鈕，時間軸固定高度、在區塊內捲動。資料是示意資料，影片縮圖在正式頁面會換成 YouTube 縮圖。</p>
+  <div class="card" id="c"></div>
+</main>
+<script>
+const M=(d,n,p,s,r)=>({t:'m',d,n,p,s,r}),E=(k,d,x)=>({t:'e',k,d,x});
+const D=[
+E('score','2026/11/30','分數異動 +1　新分 4'),
+M('2026/11/15','示範賽事 11/15 三對三','選手甲(隊伍一)',3,''),
+M('2026/11/7','示範賽事 11/7 三對三','選手乙(隊伍二)',3,'殿軍'),
+M('2026/11/7','示範賽事 11/7 奪盒賽','選手丙(隊伍三)',3,'冠軍'),
+M('2026/10/18','示範賽事 10/18 盲抽賽','選手甲',3,''),
+M('2026/9/27','示範賽事 9/27 盲抽賽','選手丁',3,'四強'),
+E('score','2026/9/21','分數異動 ±0　新分 3'),
+M('2026/8/30','示範賽事 8/30 盲抽賽','選手戊',2,''),
+M('2025/12/6','示範賽事 2025/12/6','選手甲',2,''),
+M('2025/9/13','示範賽事 2025/9/13','選手乙',2,'亞軍'),
+E('launch','2025/6/27','進擊的巨人 二彈發售'),
+M('2024/12/14','示範賽事 2024/12/14','選手丙',2,''),
+E('init','2024/8/10','初始評分　新分 2'),
+E('launch','2024/6/28','進擊的巨人 初彈發售')];
+const V=['示範影片：對戰紀錄 1','示範影片：構築介紹','示範影片：賽事精華'];
+const $=id=>document.getElementById(id);
+const rk=r=>r?'<span class="rank'+(r==='冠軍'?' champ':'')+'">'+r+'</span>':'';
+const ol=a=>'<ol class="tl">'+a.map(x=>x.t==='e'
+ ?'<li class="ev '+x.k+'"><time>'+x.d+'</time><span>'+x.x+'</span></li>'
+ :'<li><time>'+x.d+'</time><div><b>'+x.n+'</b><small>'+x.p+'</small></div><div><span class="sc">'+x.s+'分</span>'+rk(x.r)+'</div></li>').join('')+'</ol>';
+const head='<div class="head"><b class="id">AOT-Y02</b><span class="sub">進擊的巨人・黃</span><span class="now">目前分數<b>4</b></span></div>'
+ +'<div class="stats">'+[['9','參賽次數'],['1','冠軍次數'],['4','上位次數'],['—','出場率'],['44%','上位率']].map(s=>'<div><b>'+s[0]+'</b><span>'+s[1]+'</span></div>').join('')+'</div>';
+let tab='tl',flt='all';
+function R(){
+ const rows=D.filter(x=>flt==='all'||(flt==='top'&&x.t==='m'&&x.r)||(flt==='ev'&&x.t==='e'));
+ const tabs='<div class="tabs" role="tablist">'+[['tl','時間軸 ('+D.length+')'],['vid','影片 ('+V.length+')']].map(t=>'<button role="tab" data-t="'+t[0]+'" aria-selected="'+(tab===t[0])+'">'+t[1]+'</button>').join('')+'</div>';
+ let b;
+ if(tab==='tl'){
+  const chips=[['all','全部'],['top','只看上位'],['ev','只看大事件']].map(c=>'<button class="chip" data-f="'+c[0]+'" aria-pressed="'+(flt===c[0])+'">'+c[1]+'</button>').join('');
+  b='<div class="chips">'+chips+'</div><p class="cap">共 '+rows.length+' 筆，此區可上下捲動</p>'
+   +(rows.length?'<div class="fix">'+ol(rows)+'</div>':'<div class="none">沒有符合的紀錄。</div>');
+ }else b='<div class="vids">'+V.map(v=>'<div class="vid"><div class="thumb">▶</div><span>'+v+'</span></div>').join('')+'</div><p class="cap">點擊縮圖會另開分頁到 YouTube。</p>';
+ $('c').innerHTML=head+tabs+b;
+}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-t],[data-f]');if(!t)return;
+ if(t.dataset.t)tab=t.dataset.t;else flt=t.dataset.f;
+ R();
+});
+R();
+</script>
+</body>
+</html>

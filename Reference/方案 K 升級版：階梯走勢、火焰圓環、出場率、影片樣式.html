@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>方案 K 升級版：階梯走勢、火焰圓環、出場率、影片樣式</title>
+<meta name="claude:search" content="Interactive mock-up of an upgraded deck detail popup for a Union Arena tier list page: a step-line score trend chart with markers for score changes and initial rating, an animated flame ring for a high top-four rate, a relative appearance-rate bar, and three video card styles. Uses sample data. Also known as 彈窗升級版範例.">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#eef0f3;--card:#fff;--ink:#1c2230;--muted:#667085;--line:#e3e6ec;--soft:#f5f6f8;
+  --head:#2b3347;--head-ink:#fff;--b1:#b4bcc9;--b2:#3b82f6;--b3:#e08a00;--up:#c62828;--dn:#2e7d32;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1116;--card:#171b23;--ink:#e7eaf0;--muted:#9aa3b2;--line:#283040;--soft:#1b212b;
+  --head:#222a3a;--head-ink:#f2f4f8;--b1:#4a5568;--b2:#5b9bff;--b3:#f0a73a;--up:#ff8a80;--dn:#81c784;}}
+:root[data-theme="dark"]{
+  --bg:#0e1116;--card:#171b23;--ink:#e7eaf0;--muted:#9aa3b2;--line:#283040;--soft:#1b212b;
+  --head:#222a3a;--head-ink:#f2f4f8;--b1:#4a5568;--b2:#5b9bff;--b3:#f0a73a;--up:#ff8a80;--dn:#81c784;}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.55;font-size:15px}
+.wrap{max-width:720px;margin:0 auto;padding:20px 14px 36px}
+.note{color:var(--muted);font-size:13px;margin:0 0 10px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 12px;padding:10px 14px;background:var(--card);border:1px dashed var(--line);border-radius:10px;font-size:13.5px}
+.ctl label{display:flex;gap:6px;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:14px 16px;background:var(--head);color:var(--head-ink)}
+.id{font-size:20px}.sub{font-size:13px;opacity:.85}
+.now{margin-left:auto;font-size:13px}.now b{font-size:26px;margin-left:4px}
+.blk{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:30px 16px 12px}
+.grow{flex:1;min-width:210px}
+.rw{position:relative;width:92px;height:92px;flex:none}
+.ring{--p:44%;position:relative;width:92px;height:92px;border-radius:50%;background:conic-gradient(var(--b2) 0 var(--p),var(--line) 0);display:grid;place-items:center}
+.ring::before{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--card)}
+.ring span{position:relative;text-align:center;font-size:12px;color:var(--muted);line-height:1.2}
+.ring b{display:block;font-size:18px;color:var(--ink)}
+.ring.hot{background:conic-gradient(#ffb000,#ff4d1a var(--p),var(--line) 0);animation:gl 1.7s ease-in-out infinite}
+@keyframes gl{50%{box-shadow:0 0 16px 3px rgba(255,120,0,.45)}}
+.fire{position:absolute;inset:0;pointer-events:none}
+.fw{position:absolute;inset:0;transform:rotate(var(--a))}
+.fw svg{position:absolute;left:50%;top:calc(var(--h) * -1 + 9px);width:var(--w);height:var(--h);margin-left:calc(var(--w) / -2);transform-origin:50% 100%;animation:fl var(--t) ease-in-out var(--d) infinite;filter:drop-shadow(0 0 4px rgba(255,120,0,.6))}
+@keyframes fl{0%,100%{transform:scale(1,1) rotate(-4deg)}35%{transform:scale(.86,1.2) rotate(3deg)}70%{transform:scale(1.06,.92) rotate(-2deg)}}
+@media (prefers-reduced-motion:reduce){.fw svg,.ring.hot{animation:none}}
+svg.ch{display:block;width:100%;height:auto}
+.lg{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--muted);margin-top:2px}
+.sm{margin:0;padding:0 16px 10px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--muted)}
+.sm b{color:var(--ink);margin-left:4px}
+.occ{padding:6px 16px 14px;border-top:1px solid var(--line)}
+.occ .r1{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13.5px;margin:8px 0 6px}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;background:var(--b3);color:#fff;font-size:12.5px;margin-left:6px}
+.ob{position:relative;height:10px;border-radius:5px;background:var(--soft)}
+.ob i{display:block;height:100%;border-radius:5px;background:var(--b2)}
+.ob u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--muted);text-decoration:none}
+.occ small{display:block;margin-top:5px;color:var(--muted);font-size:12px}
+.stub{padding:14px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+.vsec{padding:14px 16px 16px;border-top:1px solid var(--line)}
+.vsec h3{margin:0 0 10px;font-size:15px}
+.th{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,hsl(var(--h) 35% 40%),hsl(var(--h) 30% 20%));display:grid;place-items:center}
+.th i{font-style:normal;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;font-size:15px;padding-left:3px}
+.ov{position:absolute;left:0;right:0;bottom:0;padding:24px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.78));color:#fff;font-size:13.5px}
+.ov small{color:#d8dde6}
+.vr,.vs{display:flex;gap:10px;overflow-x:auto}
+.vc{flex:0 0 190px}.vc b{display:block;margin-top:5px;font-size:13.5px;line-height:1.4}
+small{display:block;color:var(--muted);font-size:12px}
+.vf{position:relative}
+.vl{display:flex;gap:10px;align-items:center;margin-top:8px;font-size:13.5px}.vl .th{width:112px;flex:none}
+.vs{scroll-snap-type:x mandatory}.vs>div{flex:0 0 86%;position:relative;scroll-snap-align:start}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff4d1a"/></linearGradient></defs></svg>
+<main class="wrap">
+  <p class="note">演示用的控制列（虛線框）正式頁面不會有。火焰條件：參賽次數 ≥ 4 且上位率 ≥ 50%；上位率 ≥ 75% 火焰變大。走勢圖與影片使用示意資料。</p>
+  <div class="ctl">
+    <label>上位率 <input type="range" id="rt" min="0" max="100" value="60"><b id="rtv"></b></label>
+    <label>參賽次數 <input type="range" id="nn" min="0" max="20" value="9"><b id="nnv"></b></label>
+    <label>影片樣式 <select id="vs"><option value="1">1 卡片</option><option value="2">2 主打＋清單</option><option value="3">3 疊字輪播</option></select></label>
+  </div>
+  <div class="card" id="c"></div>
+</main>
+<script>
+const MIN_N=4,MIN_RATE=50,BIG_RATE=75;
+const IT=[{k:'i',s:2,d:'2024/8/10'},{k:'m',r:'',d:'2024/12/14'},{k:'m',r:'亞軍',d:'2025/9/13'},{k:'m',r:'',d:'2025/12/6'},{k:'c',s:3,d:'2026/3/1'},{k:'m',r:'',d:'2026/8/30'},{k:'m',r:'四強',d:'2026/9/27'},{k:'m',r:'',d:'2026/10/18'},{k:'m',r:'殿軍',d:'2026/11/7'},{k:'m',r:'冠軍',d:'2026/11/7'},{k:'m',r:'',d:'2026/11/15'},{k:'c',s:4,d:'2026/11/30'}];
+const VD=[['示範影片：構築介紹與對戰重點','2026/12/10'],['示範影片：奪盒賽精華','2026/11/21'],['示範影片：上位牌組比較','2026/10/30']];
+const $=id=>document.getElementById(id);
+const cl=r=>r==='冠軍'?'var(--b3)':r?'var(--b2)':'var(--b1)';
+const FL=[[-64,13,22,.9,.1],[-43,16,28,1.1,.4],[-21,18,32,.8,.2],[0,20,36,1,.0],[21,18,31,.9,.3],[43,16,27,1.15,.15],[64,13,22,.85,.5]];
+function fire(rate){const k=rate>=BIG_RATE?1.3:1;
+ return '<div class="fire">'+FL.map(f=>'<div class="fw" style="--a:'+f[0]+'deg"><svg viewBox="0 0 20 30" style="--w:'+Math.round(f[1]*k)+'px;--h:'+Math.round(f[2]*k)+'px;--t:'+(f[3]/(k>1?1.25:1)).toFixed(2)+'s;--d:-'+f[4]+'s"><path fill="url(#fg)" d="M10 0C11 8 19 11 19 20C19 26 15 30 10 30C5 30 1 26 1 20C1 14 5 12 7 6C8.5 9 9 10 10 0Z"/><path fill="#fff2a8" opacity=".85" d="M10 12C11 17 14 19 14 23C14 26 12 28 10 28C8 28 6 26 6 23C6 20 9 18 10 12Z"/></svg></div>').join('')+'</div>';}
+function chart(){
+ const n=IT.length,x=i=>22+i*256/(n-1),ss=IT.map(t=>t.s).filter(Boolean),lo=Math.min(...ss),hi=Math.max(...ss);
+ const y=s=>96-(s-lo)/((hi-lo)||1)*52;
+ let cur=IT[0].s,d='M'+x(0)+','+y(cur),mk='',dots='';
+ IT.forEach((t,i)=>{if(!i)return;const px=x(i);
+  if(t.k==='m'){d+=' L'+px+','+y(cur);dots+='<circle cx="'+px+'" cy="'+y(cur)+'" r="5.5" fill="'+cl(t.r)+'" stroke="var(--card)" stroke-width="1.5"><title>'+t.d+' 參賽'+(t.r?' '+t.r:'')+'</title></circle>';}
+  else{const up=t.s>cur,eq=t.s===cur,col=eq?'var(--muted)':up?'var(--up)':'var(--dn)',ty=up?y(t.s)-8:y(t.s)+8;
+   d+=' L'+px+','+y(cur)+' L'+px+','+y(t.s);
+   if(!eq)mk+='<line x1="'+px+'" y1="'+y(cur)+'" x2="'+px+'" y2="'+y(t.s)+'" stroke="'+col+'" stroke-width="3"/><polygon fill="'+col+'" points="'+px+','+ty+' '+(px-5)+','+y(t.s)+' '+(px+5)+','+y(t.s)+'"/>';
+   mk+='<text x="'+px+'" y="'+(up?ty-4:ty+12)+'" font-size="11" font-weight="700" text-anchor="middle" fill="'+col+'">'+(eq?'±0':(up?'+':'')+(t.s-cur))+'<title>'+t.d+' 分數異動，新分 '+t.s+'</title></text>';
+   cur=t.s;}});
+ let g='';for(let s=lo;s<=hi;s++)g+='<line x1="14" y1="'+y(s)+'" x2="294" y2="'+y(s)+'" stroke="var(--line)" stroke-dasharray="3 3"/><text x="2" y="'+(y(s)+3)+'" font-size="10" fill="var(--muted)">'+s+'</text>';
+ const y0=y(IT[0].s),x0=x(0);
+ const flag='<line x1="'+x0+'" y1="'+y0+'" x2="'+x0+'" y2="'+(y0-18)+'" stroke="var(--b3)" stroke-width="2"/><polygon fill="var(--b3)" points="'+x0+','+(y0-18)+' '+(x0+11)+','+(y0-13)+' '+x0+','+(y0-8)+'"><title>'+IT[0].d+' 初始評分 '+IT[0].s+'</title></polygon>';
+ return '<svg class="ch" viewBox="0 0 300 118" role="img" aria-label="分數走勢">'+g+'<path d="'+d+'" fill="none" stroke="var(--muted)" stroke-width="2" opacity=".6"/>'+mk+flag+dots+'<text x="'+x(0)+'" y="114" font-size="10" fill="var(--muted)" text-anchor="start">'+IT[0].d+'</text><text x="'+x(n-1)+'" y="114" font-size="10" fill="var(--muted)" text-anchor="end">'+IT[n-1].d+'</text></svg>'
+  +'<div class="lg"><span>●參賽（顏色＝成績）</span><span style="color:var(--up)">▲分數上升</span><span style="color:var(--dn)">▼分數下降</span><span style="color:var(--b3)">⚑初始評分</span></div>';
+}
+function occ(){const v=1.38,mx=4.14,av=.41,rk=14,tot=246,top=Math.round(rk/tot*100),lv=top<=10?'熱門':top<=30?'常見':'少見';
+ return '<div class="occ"><div class="r1"><span>出場率 <b>'+v+'%</b><span class="tag">'+lv+'</span></span><span>第 '+rk+' 名／共 '+tot+' 副牌（前 '+top+'%）</span></div><div class="ob"><i style="width:'+(v/mx*100)+'%"></i><u style="left:'+(av/mx*100)+'%"></u></div><small>長條以全體最高出場率（'+mx+'%）為滿格；直線是全體平均（'+av+'%）。排名與平均為示意數字。</small></div>';}
+const th=i=>'<div class="th" style="--h:'+(205+i*38)+'"><i>▶</i></div>';
+function vids(s){
+ if(s==='1')return '<div class="vr">'+VD.map((v,i)=>'<div class="vc">'+th(i)+'<b>'+v[0]+'</b><small>'+v[1]+'</small></div>').join('')+'</div>';
+ if(s==='2')return '<div class="vf">'+th(0)+'<div class="ov"><b>'+VD[0][0]+'</b><br><small>'+VD[0][1]+'</small></div></div>'+VD.slice(1).map((v,i)=>'<div class="vl">'+th(i+1)+'<div><b>'+v[0]+'</b><small>'+v[1]+'</small></div></div>').join('');
+ return '<div class="vs">'+VD.map((v,i)=>'<div>'+th(i)+'<div class="ov"><b>'+v[0]+'</b><br><small>'+v[1]+'</small></div></div>').join('')+'</div>';}
+function R(){
+ const rate=+$('rt').value,n=+$('nn').value,hot=n>=MIN_N&&rate>=MIN_RATE;
+ $('rtv').textContent=rate+'%';$('nnv').textContent=n+' 場';
+ $('c').innerHTML='<div class="head"><b class="id">AOT-Y02</b><span class="sub">進擊的巨人・黃</span><span class="now">目前分數<b>4</b></span></div>'
+  +'<div class="blk"><div class="rw">'+(hot?fire(rate):'')+'<div class="ring'+(hot?' hot':'')+'" style="--p:'+rate+'%"><span><b>'+rate+'%</b>上位率</span></div></div><div class="grow">'+chart()+'</div></div>'
+  +'<p class="sm"><span>參賽<b>'+n+'</b></span><span>冠軍<b>1</b></span><span>上位<b>'+Math.round(n*rate/100)+'</b></span></p>'+occ()
+  +'<div class="stub">（時間軸，同前一版）</div><div class="vsec"><h3>相關影片</h3>'+vids($('vs').value)+'</div>';
+}
+['rt','nn','vs'].forEach(i=>$(i).addEventListener('input',R));
+R();
+</script>
+</body>
+</html>

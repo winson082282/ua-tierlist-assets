@@ -295,17 +295,38 @@
       <div class="deck-detail-score"><strong id="deck-detail-score"></strong><span>目前分數</span></div>
       <button type="button" id="deck-detail-close" aria-label="關閉牌組明細">×</button>
     </header>
-    <section class="deck-detail-stats" aria-label="牌組數據" id="deck-detail-stats"></section>
+    <section class="deck-detail-stats" aria-label="牌組數據" id="deck-detail-stats">
+      <div class="deck-detail-ring" id="deck-detail-ring">
+        <div><strong id="deck-detail-placement-rate"></strong><span>上位率</span></div>
+      </div>
+      <div class="deck-detail-stats-content">
+        <p id="deck-detail-stats-summary" class="deck-detail-stats-summary"></p>
+        <div id="deck-detail-chart" class="deck-detail-chart" aria-label="歷史分數走勢，可左右捲動" aria-live="polite" tabindex="0"></div>
+        <div class="deck-detail-legend" aria-label="分數走勢圖例">
+          <span><i class="is-champion"></i>冠軍</span>
+          <span><i class="is-placed"></i>其他上位</span>
+          <span><i class="is-participated"></i>未上位</span>
+          <span class="deck-detail-trend-up">▲分數上升</span>
+          <span class="deck-detail-trend-down">▼分數下降</span>
+          <span class="deck-detail-trend-initial">⚑初始評分</span>
+        </div>
+      </div>
+    </section>
+    <section class="deck-detail-appearance" aria-label="出場率比較" id="deck-detail-appearance" aria-live="polite"></section>
     <section class="deck-detail-section" aria-labelledby="deck-detail-history-title">
       <h3 id="deck-detail-history-title">參賽與事件紀錄</h3>
       <div id="deck-detail-source-status" aria-live="polite"></div>
-      <div class="deck-detail-table-scroll" tabindex="0" aria-label="參賽與事件紀錄，可左右捲動">
-        <table class="deck-detail-table">
-          <thead><tr><th>日期</th><th>賽事</th><th>選手（隊伍）</th><th>歷史分數</th><th>名次</th><th>混合牌組</th></tr></thead>
-          <tbody id="deck-detail-history"></tbody>
-        </table>
+      <div class="deck-detail-filters" role="group" aria-label="篩選參賽與事件紀錄">
+        <button type="button" data-detail-filter="all" aria-pressed="true">全部</button>
+        <button type="button" data-detail-filter="tournaments" aria-pressed="false">只看賽事</button>
+        <button type="button" data-detail-filter="placed" aria-pressed="false">只看上位</button>
+        <button type="button" data-detail-filter="events" aria-pressed="false">只看事件</button>
       </div>
-      <p id="deck-detail-history-empty" hidden>暫無參賽或事件紀錄。</p>
+      <p id="deck-detail-history-count" class="deck-detail-history-count" aria-live="polite"></p>
+      <div class="deck-detail-timeline-scroll" tabindex="0" aria-label="參賽與事件紀錄，可上下捲動">
+        <ol id="deck-detail-history" class="deck-detail-timeline"></ol>
+      </div>
+      <p id="deck-detail-history-empty" hidden></p>
     </section>
     <section class="deck-detail-section" aria-labelledby="deck-detail-videos-title">
       <h3 id="deck-detail-videos-title">相關影片</h3>

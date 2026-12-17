@@ -910,6 +910,8 @@ body {
 }
 
 .tier-list-container .deck-detail-dialog {
+    --deck-detail-champion: #e08a00;
+    --deck-detail-placed: #3b82f6;
     box-sizing: border-box;
     width: min(860px, calc(100% - 24px));
     max-width: 860px;
@@ -971,9 +973,7 @@ body {
 }
 
 .deck-detail-score strong,
-.deck-detail-score span,
-.deck-detail-stats strong,
-.deck-detail-stats span {
+.deck-detail-score span {
     display: block;
 }
 
@@ -982,8 +982,7 @@ body {
     line-height: 1;
 }
 
-.deck-detail-score span,
-.deck-detail-stats span {
+.deck-detail-score span {
     font-size: 12px;
 }
 
@@ -999,23 +998,171 @@ body {
 }
 
 .deck-detail-stats {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 16px;
     border-bottom: 1px solid #e3e6ec;
 }
 
-.deck-detail-stats > div {
-    padding: 12px 4px;
+.deck-detail-ring {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: conic-gradient(#3b82f6 0 var(--rate, 0%), #e3e6ec 0);
     text-align: center;
 }
 
-.deck-detail-stats strong {
-    font-size: 20px;
+.deck-detail-ring::before {
+    position: absolute;
+    inset: 10px;
+    border-radius: 50%;
+    background: #fff;
+    content: "";
 }
 
-.deck-detail-stats span,
-.deck-detail-kind {
+.deck-detail-ring > div {
+    position: relative;
+    line-height: 1.2;
+}
+
+.deck-detail-ring strong,
+.deck-detail-ring span {
+    display: block;
+}
+
+.deck-detail-ring strong {
+    font-size: 17px;
+}
+
+.deck-detail-ring span,
+.deck-detail-stats-summary,
+.deck-detail-legend {
     color: #667085;
+    font-size: 12px;
+}
+
+.deck-detail-stats-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.deck-detail-chart {
+    overflow-x: auto;
+}
+
+.deck-detail-chart svg {
+    display: block;
+    max-width: none;
+    height: auto;
+}
+
+.deck-detail-chart p {
+    margin: 6px 0 0;
+}
+
+.deck-detail-stats-summary {
+    margin: 0 0 6px;
+}
+
+.deck-detail-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+}
+
+.deck-detail-legend i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 5px;
+    border-radius: 2px;
+}
+
+.deck-detail-legend .is-champion,
+.deck-detail-chart .is-champion {
+    fill: var(--deck-detail-champion);
+    background: var(--deck-detail-champion);
+}
+
+.deck-detail-legend .is-placed,
+.deck-detail-chart .is-placed {
+    fill: var(--deck-detail-placed);
+    background: var(--deck-detail-placed);
+}
+
+.deck-detail-legend .is-participated,
+.deck-detail-chart .is-participated {
+    fill: #929eaf;
+    background: #929eaf;
+}
+
+.deck-detail-trend-up {
+    color: #c62828;
+}
+
+.deck-detail-trend-down {
+    color: #2e7d32;
+}
+
+.deck-detail-trend-initial {
+    color: #b36e00;
+}
+
+.deck-detail-appearance {
+    padding: 10px 16px 14px;
+    border-bottom: 1px solid #e3e6ec;
+    font-size: 13px;
+}
+
+.deck-detail-appearance-heading {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+}
+
+.deck-detail-appearance-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 8px;
+    border-radius: 99px;
+    background: #2b3347;
+    color: #fff;
+    font-size: 12px;
+}
+
+.deck-detail-appearance-bar {
+    position: relative;
+    height: 10px;
+    margin: 10px 0;
+    border-radius: 5px;
+    background: #e3e6ec;
+}
+
+.deck-detail-appearance-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: #3b82f6;
+}
+
+.deck-detail-appearance-mean {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    background: #515c70;
+    transform: translateX(-50%);
+}
+
+.deck-detail-appearance p {
+    margin: 6px 0 0;
+    color: #667085;
+    font-size: 12px;
 }
 
 .deck-detail-section {
@@ -1031,42 +1178,154 @@ body {
     margin: 8px 0;
 }
 
-.deck-detail-table-scroll,
 .deck-detail-videos {
     overflow-x: auto;
     overscroll-behavior-x: contain;
 }
 
-.deck-detail-table {
-    width: 100%;
-    min-width: 700px;
-    border-collapse: collapse;
+.deck-detail-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
-.deck-detail-table th,
-.deck-detail-table td {
-    padding: 8px;
-    border-bottom: 1px solid #e3e6ec;
-    text-align: left;
-    vertical-align: top;
+.deck-detail-filters button {
+    padding: 4px 12px;
+    border: 1px solid #e3e6ec;
+    border-radius: 99px;
+    background: #fff;
+    color: #1c2230;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.deck-detail-filters button[aria-pressed="true"] {
+    border-color: #2b3347;
+    background: #2b3347;
+    color: #fff;
+}
+
+.deck-detail-history-count {
+    color: #667085;
+    font-size: 12px;
+}
+
+.deck-detail-timeline-scroll {
+    max-height: min(340px, 46vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid #e3e6ec;
+}
+
+.deck-detail-timeline {
+    position: relative;
+    margin: 0;
+    padding: 14px 0 4px 16px;
+    list-style: none;
+}
+
+.deck-detail-timeline::before {
+    position: absolute;
+    top: 14px;
+    bottom: 14px;
+    left: 5px;
+    width: 2px;
+    background: #e3e6ec;
+    content: "";
+}
+
+.deck-detail-timeline li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border: 1px solid #e3e6ec;
+    border-radius: 8px;
     font-size: 13px;
     overflow-wrap: anywhere;
 }
 
-.deck-detail-table th:first-child,
-.deck-detail-table td:first-child {
+.deck-detail-timeline li::before {
+    position: absolute;
+    top: 50%;
+    left: -16px;
+    width: 10px;
+    height: 10px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--event-color, #8b95a7);
+    box-shadow: 0 0 0 3px #fff;
+    content: "";
+}
+
+.deck-detail-timeline time,
+.deck-detail-kind,
+.deck-detail-player {
+    color: #667085;
+}
+
+.deck-detail-kind,
+.deck-detail-player {
+    display: block;
+    font-size: 12px;
+}
+
+.deck-detail-event {
+    border-color: transparent !important;
+}
+
+.deck-detail-event > span {
+    grid-column: 2 / -1;
+}
+
+.deck-detail-event.is-score {
+    --event-color: #3b82f6;
+    background: #eaf2ff;
+}
+
+.deck-detail-event.is-launch {
+    --event-color: #e08a00;
+    background: #fff3dc;
+}
+
+.deck-detail-event.is-init,
+.deck-detail-event.is-other {
+    background: #eef1f5;
+}
+
+.deck-detail-mixed img {
+    display: block;
+    width: 40px;
+    height: 40px;
+    border-radius: 5px;
+    object-fit: cover;
+}
+
+.deck-detail-result {
     white-space: nowrap;
 }
 
-.deck-detail-table .deck-detail-event td {
-    white-space: normal;
-    background: #eaf2ff;
-    border-left: 4px solid #3b82f6;
+.deck-detail-rank {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 8px;
+    border-radius: 99px;
+    background: #eceff4;
 }
 
-.deck-detail-kind {
-    display: block;
-    font-size: 12px;
+.deck-detail-rank.is-champion {
+    background: var(--deck-detail-champion);
+    color: #fff;
+    font-weight: 700;
+}
+
+.deck-detail-rank.is-placed {
+    background: var(--deck-detail-placed);
+    color: #fff;
 }
 
 .deck-detail-videos {
@@ -1077,6 +1336,13 @@ body {
 
 .deck-detail-videos a {
     flex: 0 0 220px;
+    color: #1c2230;
+    text-decoration: none;
+}
+
+.deck-detail-videos a:hover strong,
+.deck-detail-videos a:focus-visible strong {
+    text-decoration: underline;
 }
 
 .deck-detail-videos img {
@@ -1085,6 +1351,19 @@ body {
     aspect-ratio: 16 / 9;
     object-fit: cover;
     border-radius: 6px;
+}
+
+.deck-detail-videos strong,
+.deck-detail-videos time {
+    display: block;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+}
+
+.deck-detail-videos time {
+    color: #667085;
+    font-size: 12px;
 }
 
 @media (max-width: 560px) {
@@ -1102,8 +1381,13 @@ body {
         font-size: 18px;
     }
 
-    .deck-detail-stats {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+    .deck-detail-timeline li {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .deck-detail-timeline time,
+    .deck-detail-event > span {
+        grid-column: 1 / -1;
     }
 
     .deck-detail-videos a {
