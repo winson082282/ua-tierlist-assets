@@ -124,6 +124,26 @@
             d.getElementById('deck-detail-stats-summary').textContent.includes('參賽 0') &&
             d.getElementById('deck-detail-stats').textContent.includes('0.00%'),
             'Stats decode entities and preserve zero and formatted percentages');
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-low-sample'),
+            'Zero participation uses the low-sample ring');
+        first.statistics[0] = '1';
+        first.statistics[4] = '100.00%';
+        w.renderDetailStats(first);
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-low-sample'),
+            'One participation remains below the low-sample threshold');
+        first.statistics[0] = '2';
+        first.statistics[4] = '50.00%';
+        w.renderDetailStats(first);
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-hot'),
+            'Two participations and a 50% rate qualify for the hot state');
+        first.statistics[4] = '25.00%';
+        w.renderDetailStats(first);
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-warm'),
+            'A 25% placement rate qualifies for the warm state');
+        first.statistics[4] = '24.99%';
+        w.renderDetailStats(first);
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-cool'),
+            'A rate below 25% uses the cool state');
         assert(rows[2].textContent.includes('A&B') && rows[2].textContent.includes('參賽'),
             'CSV entities decode and empty ranks show participation');
         assert(rows[6].querySelector('.deck-detail-mixed img').alt.includes('AOT-G02') &&

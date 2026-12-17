@@ -854,6 +854,59 @@ function detailPercentage(value) {
     return Number.isFinite(number) && number <= 100 ? number : null;
 }
 
+function detailRingIcon(state) {
+    const outerPaths = [
+        'M12 1C13 9 22 12 22 23C22 30 17.5 34 12 34C6.5 34 2 30 2 23C2 16 7 13 9 6C10 9 11 10 12 1Z',
+        'M12 3C12 10 21 13 21 23C21 30 17 34 12 34C7 34 3 30 3 23C3 17 8 14 11 8C11.5 10 12 9 12 3Z',
+        'M12 0C14 8 22 11 22 22C22 30 18 34 12 34C6 34 2 34 2 22C2 15 6 12 8 5C10 8 11 8 12 0Z'
+    ];
+    const innerPaths = [
+        'M12 14C13 19 17 21 17 27C17 31 15 33 12 33C9 33 7 31 7 27C7 22 11 20 12 14Z',
+        'M12 16C12 20 16 22 16 27C16 31 14 33 12 33C10 33 8 31 8 27C8 23 11 21 12 16Z',
+        'M12 13C14 18 18 21 18 27C18 31 15 33 12 33C9 33 6 31 6 27C6 21 10 19 12 13Z'
+    ];
+    if (state === 'cool' || state === 'low-sample') {
+        return '<svg width="16" height="23" viewBox="0 0 24 34" aria-hidden="true">' +
+            '<path d="' + outerPaths[0] + '" fill="none" stroke="#667085" stroke-width="2" stroke-linejoin="round"' +
+            (state === 'low-sample' ? ' stroke-dasharray="3 3"' : '') + '/>' +
+            (state === 'cool' ? '<circle class="deck-detail-ring-cooling-ember" cx="12" cy="28.5" r="2.4" fill="#ff9d2e"/>' : '') +
+            '</svg>';
+    }
+
+    const reducedMotion = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function animate(paths, duration) {
+        return reducedMotion ? '' : '<animate attributeName="d" dur="' + duration +
+            's" repeatCount="indefinite" values="' + paths[0] + ';' + paths[1] + ';' +
+            paths[2] + ';' + paths[0] + '"/>';
+    }
+    const scale = state === 'hot' ? 1 : 1.6;
+    const width = state === 'hot' ? 20 : 15;
+    const height = state === 'hot' ? 28 : 21;
+    return '<svg width="' + width + '" height="' + height + '" viewBox="0 0 24 34" aria-hidden="true">' +
+        '<defs><linearGradient id="deck-detail-flame-outer" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff3d1a"/></linearGradient>' +
+        '<linearGradient id="deck-detail-flame-inner" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#fffbe0"/><stop offset="1" stop-color="#ffb000"/></linearGradient></defs>' +
+        '<path fill="url(#deck-detail-flame-outer)" d="' + outerPaths[0] + '">' +
+        animate(outerPaths, 0.85 * scale) + '</path>' +
+        '<path fill="url(#deck-detail-flame-inner)" d="' + innerPaths[0] + '">' +
+        animate(innerPaths, 0.6 * scale) + '</path></svg>';
+}
+
+function detailRingEmbers() {
+    let embers = '';
+    for (let index = 0; index < 9; index++) {
+        const angle = (-75 + index * 18.75) * Math.PI / 180;
+        embers += '<i class="deck-detail-ring-ember" style="left:' +
+            (50 + 54 * Math.sin(angle) - 2.5).toFixed(1) + 'px;top:' +
+            (50 - 54 * Math.cos(angle) - 2.5).toFixed(1) + 'px;--dx:' +
+            (Math.sin(angle) * 14).toFixed(1) + 'px;--t:' + (1.4 + (index % 3) * 0.4) +
+            's;--d:-' + (index * 0.23).toFixed(2) + 's"></i>';
+    }
+    return embers;
+}
+
 function calculateAppearanceStatistics(cards) {
     const valid = cards.map(function (card) {
         return { id: card.id, rate: detailPercentage(card.statistics && card.statistics[3]) };
@@ -937,7 +990,19 @@ function renderDetailStats(card) {
     const percentage = match ? Number(match[1]) : NaN;
     const validRate = Number.isFinite(percentage) && percentage <= 100;
     const ring = document.getElementById('deck-detail-ring');
+    const participantsMatch = /^\s*(\d+)\s*$/.exec(decodeDisplayText(value(0)));
+    const participants = participantsMatch ? Number(participantsMatch[1]) : NaN;
+    const state = Number.isFinite(participants) && participants < 2 ? 'low-sample' :
+        (validRate && percentage >= 50 ? 'hot' :
+            (validRate && percentage >= 25 ? 'warm' : 'cool'));
+    ['hot', 'warm', 'cool', 'low-sample'].forEach(function (name) {
+        ring.classList.remove('is-' + name);
+    });
+    ring.classList.add('is-' + state);
+    ring.querySelectorAll('.deck-detail-ring-ember').forEach(function (ember) { ember.remove(); });
+    if (state === 'hot') ring.insertAdjacentHTML('afterbegin', detailRingEmbers());
     ring.style.setProperty('--rate', validRate ? percentage + '%' : '0%');
+    document.getElementById('deck-detail-ring-icon').innerHTML = detailRingIcon(state);
     setDetailText(document.getElementById('deck-detail-placement-rate'), rate);
     setDetailText(document.getElementById('deck-detail-stats-summary'),
         '參賽 ' + value(0) + '　冠軍 ' + value(1) + '　上位 ' + value(2) +

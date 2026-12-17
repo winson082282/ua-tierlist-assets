@@ -1010,11 +1010,28 @@ body {
     display: grid;
     place-items: center;
     flex: none;
-    width: 84px;
-    height: 84px;
+    width: 100px;
+    height: 100px;
     border-radius: 50%;
-    background: conic-gradient(#3b82f6 0 var(--rate, 0%), #e3e6ec 0);
+    background: conic-gradient(#ffb000, #ff4d1a var(--rate, 0%), #e3e6ec 0);
     text-align: center;
+}
+
+.deck-detail-ring.is-hot {
+    animation: deck-detail-ring-glow 1.7s ease-in-out infinite;
+}
+
+.deck-detail-ring.is-warm {
+    background: conic-gradient(#ffd37a, #ff9d2e var(--rate, 0%), #e3e6ec 0);
+}
+
+.deck-detail-ring.is-cool {
+    background: conic-gradient(#a9b9d6, #7f93b8 var(--rate, 0%), #e3e6ec 0);
+}
+
+.deck-detail-ring.is-low-sample {
+    border: 3px dashed #e3e6ec;
+    background: none;
 }
 
 .deck-detail-ring::before {
@@ -1025,9 +1042,39 @@ body {
     content: "";
 }
 
+.deck-detail-ring.is-low-sample::before {
+    display: none;
+}
+
 .deck-detail-ring > div {
     position: relative;
     line-height: 1.2;
+}
+
+.deck-detail-ring .deck-detail-ring-icon {
+    height: 27px;
+    margin: 0 auto -1px;
+}
+
+.deck-detail-ring-icon svg {
+    display: block;
+    margin: 0 auto;
+}
+
+.deck-detail-ring-cooling-ember {
+    animation: deck-detail-ring-ember-pulse 3s ease-in-out infinite;
+}
+
+.deck-detail-ring-ember {
+    position: absolute;
+    z-index: 2;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #ffb000;
+    box-shadow: 0 0 5px 1px rgba(255, 140, 0, .8);
+    opacity: 0;
+    animation: deck-detail-ring-ember-rise var(--t) ease-out var(--d) infinite;
 }
 
 .deck-detail-ring strong,
@@ -1044,6 +1091,33 @@ body {
 .deck-detail-legend {
     color: #667085;
     font-size: 12px;
+}
+
+@keyframes deck-detail-ring-glow {
+    50% { box-shadow: 0 0 16px 3px rgba(255, 120, 0, .45); }
+}
+
+@keyframes deck-detail-ring-ember-pulse {
+    0%, 100% { opacity: .25; }
+    50% { opacity: .95; }
+}
+
+@keyframes deck-detail-ring-ember-rise {
+    0% { transform: translate(0, 0) scale(1); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translate(var(--dx), -46px) scale(.2); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .deck-detail-ring.is-hot,
+    .deck-detail-ring-cooling-ember,
+    .deck-detail-ring-ember {
+        animation: none;
+    }
+
+    .deck-detail-ring-ember {
+        display: none;
+    }
 }
 
 .deck-detail-stats-content {
