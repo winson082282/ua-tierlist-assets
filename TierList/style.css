@@ -95,6 +95,15 @@ body {
     min-height: 100vh;
 }
 
+html.deck-detail-open body {
+    position: fixed;
+    top: var(--deck-detail-scroll-top, 0px);
+    left: var(--deck-detail-scroll-left, 0px);
+    width: 100%;
+    box-sizing: border-box;
+    overscroll-behavior: none;
+}
+
 /* Blogger 的內容是 body 的 flex 項目；填滿可用寬度，避免隱藏抽選面板時縮窄。 */
 .tier-list-blogger-host > .content {
     flex: 1 1 100%;
@@ -922,9 +931,15 @@ body {
     background: #fff;
     color: #1c2230;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
-    overflow: auto;
+    overflow: hidden;
+    overscroll-behavior: contain;
     font-size: 15px;
     line-height: 1.5;
+}
+
+.tier-list-container .deck-detail-dialog[open] {
+    display: flex;
+    flex-direction: column;
 }
 
 .deck-detail-dialog::backdrop {
@@ -932,12 +947,61 @@ body {
 }
 
 .deck-detail-header {
+    --deck-detail-header-tint: rgba(212, 165, 116, 0.14);
+    --deck-detail-header-border: var(--accent-2);
     display: flex;
+    flex: none;
     align-items: center;
     gap: 14px;
     padding: 16px;
-    background: #2b3347;
-    color: #fff;
+    border-bottom: 2px solid var(--deck-detail-header-border);
+    background-color: #fff;
+    background-image: linear-gradient(var(--deck-detail-header-tint), var(--deck-detail-header-tint));
+    color: #1c2230;
+}
+
+.deck-detail-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(93, 74, 56, 0.35) transparent;
+}
+
+@supports not (scrollbar-width: thin) {
+    .deck-detail-body::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    .deck-detail-body::-webkit-scrollbar-thumb {
+        background: rgba(93, 74, 56, 0.35);
+        border-radius: 8px;
+    }
+}
+
+.deck-detail-dialog[data-deck-color="ua-red"] .deck-detail-header {
+    --deck-detail-header-tint: var(--color-red-bg-soft);
+    --deck-detail-header-border: var(--color-red);
+}
+
+.deck-detail-dialog[data-deck-color="ua-blue"] .deck-detail-header {
+    --deck-detail-header-tint: var(--color-blue-bg-soft);
+    --deck-detail-header-border: var(--color-blue);
+}
+
+.deck-detail-dialog[data-deck-color="ua-green"] .deck-detail-header {
+    --deck-detail-header-tint: var(--color-green-bg-soft);
+    --deck-detail-header-border: var(--color-green);
+}
+
+.deck-detail-dialog[data-deck-color="ua-purple"] .deck-detail-header {
+    --deck-detail-header-tint: var(--color-purple-bg-soft);
+    --deck-detail-header-border: var(--color-purple);
+}
+
+.deck-detail-dialog[data-deck-color="ua-yellow"] .deck-detail-header {
+    --deck-detail-header-tint: var(--color-yellow-bg-soft);
+    --deck-detail-header-border: var(--color-yellow);
 }
 
 .deck-detail-header img {
@@ -963,7 +1027,7 @@ body {
 }
 
 .deck-detail-heading a {
-    color: #c9e2ff;
+    color: #174a87;
     font-size: 13px;
 }
 
@@ -991,7 +1055,7 @@ body {
     padding: 0 7px;
     border: 0;
     background: transparent;
-    color: #fff;
+    color: inherit;
     font-size: 28px;
     line-height: 1;
     cursor: pointer;
@@ -1005,19 +1069,25 @@ body {
     border-bottom: 1px solid #e3e6ec;
 }
 
+.deck-detail-temperature {
+    flex: none;
+    text-align: center;
+}
+
 .deck-detail-ring {
     position: relative;
     display: grid;
     place-items: center;
-    flex: none;
     width: 100px;
     height: 100px;
+    margin: 0 auto;
     border-radius: 50%;
-    background: conic-gradient(#ffb000, #ff4d1a var(--rate, 0%), #e3e6ec 0);
+    background: #e3e6ec;
     text-align: center;
 }
 
 .deck-detail-ring.is-hot {
+    background: conic-gradient(#ffb000, #ff4d1a var(--rate, 0%), #e3e6ec 0);
     animation: deck-detail-ring-glow 1.7s ease-in-out infinite;
 }
 
@@ -1093,6 +1163,34 @@ body {
     font-size: 12px;
 }
 
+.deck-detail-temperature-tag {
+    display: inline-block;
+    margin-top: 2px;
+    padding: 1px 10px;
+    border-radius: 99px;
+    color: #fff;
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+.deck-detail-temperature-tag.is-hot {
+    background: #e2451a;
+}
+
+.deck-detail-temperature-tag.is-warm {
+    background: #e08a00;
+}
+
+.deck-detail-temperature-tag.is-cool {
+    background: #7f93b8;
+}
+
+.deck-detail-temperature-tag.is-low-sample,
+.deck-detail-temperature-tag.is-unknown {
+    border: 1px dashed #667085;
+    color: #667085;
+}
+
 @keyframes deck-detail-ring-glow {
     50% { box-shadow: 0 0 16px 3px rgba(255, 120, 0, .45); }
 }
@@ -1157,13 +1255,11 @@ body {
     border-radius: 2px;
 }
 
-.deck-detail-legend .is-champion,
 .deck-detail-chart .is-champion {
     fill: var(--deck-detail-champion);
     background: var(--deck-detail-champion);
 }
 
-.deck-detail-legend .is-placed,
 .deck-detail-chart .is-placed {
     fill: var(--deck-detail-placed);
     background: var(--deck-detail-placed);
@@ -1173,6 +1269,31 @@ body {
 .deck-detail-chart .is-participated {
     fill: #929eaf;
     background: #929eaf;
+}
+
+.deck-detail-legend .deck-detail-legend-champion-icon {
+    margin-right: 4px;
+    color: var(--deck-detail-champion);
+}
+
+.deck-detail-legend .deck-detail-legend-placed-icon {
+    margin-right: 4px;
+    color: var(--deck-detail-placed);
+}
+
+.deck-detail-legend .deck-detail-trend-event-key i {
+    width: 8px;
+    height: 8px;
+    border: 2px solid #0D9488;
+    border-radius: 0;
+    background: transparent;
+    transform: rotate(45deg);
+}
+
+.deck-detail-chart .deck-detail-trend-event-point {
+    fill: none;
+    stroke: #0D9488;
+    stroke-width: 2;
 }
 
 .deck-detail-trend-up {
@@ -1213,9 +1334,49 @@ body {
 .deck-detail-appearance-bar {
     position: relative;
     height: 10px;
-    margin: 10px 0;
     border-radius: 5px;
     background: #e3e6ec;
+}
+
+.deck-detail-appearance-scale-upper {
+    margin-top: 8px;
+}
+
+.deck-detail-appearance-scale-row {
+    position: relative;
+    height: 18px;
+    font-size: 12px;
+}
+
+.deck-detail-appearance-scale-row span {
+    position: absolute;
+    left: var(--position);
+    transform: translateX(calc(-1 * var(--position)));
+    white-space: nowrap;
+}
+
+.deck-detail-appearance-scale-row.is-mean {
+    color: #515c70;
+}
+
+.deck-detail-appearance-scale-row.is-current {
+    color: #1d4ed8;
+}
+
+.deck-detail-appearance-scale-lower {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    padding-top: 4px;
+    color: #667085;
+    font-size: 12px;
+}
+
+.deck-detail-appearance-scale-lower .is-mean {
+    position: absolute;
+    top: 4px;
+    right: 0;
+    left: 0;
 }
 
 .deck-detail-appearance-fill {
@@ -1226,7 +1387,7 @@ body {
 
 .deck-detail-appearance-mean {
     position: absolute;
-    top: -4px;
+    top: 0;
     bottom: -4px;
     width: 2px;
     background: #515c70;
@@ -1288,7 +1449,7 @@ body {
 .deck-detail-timeline-scroll {
     max-height: min(340px, 46vh);
     overflow-y: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior-x: contain;
     border-top: 1px solid #e3e6ec;
 }
 

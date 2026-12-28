@@ -27,6 +27,7 @@ const colorOrder = {
 let allCards = []; // 儲存所有牌組資料
 let seriesNames = new Map();
 let activeDetailCard = null;
+let detailPageScrollPosition = null;
 let detailHistoryFilter = 'all';
 let appearanceStatistics = { count: 0, max: null, mean: null, byId: new Map() };
 const detailSources = {
@@ -597,43 +598,31 @@ async function loadSeriesFilterOptions() {
 async function loadCardsFromSheet() {
     const csvText = await fetchTextWithProgress(SHEET_CSV_URL, 'sheet-csv');
     setLoadingText('卡片資料成功載入，正在解析...');
-    const rows = parseCSVObjects(csvText, ['分數', '分數差額', '系列ID', '顏色', '牌組ID', '初彈發售日', '最新彈發售日', '最新彈發售日(含點卡)', '超連結', '參賽次數', '冠軍次數', '上位次數', '出場率', '上位率', '相關影片'], ['相關影片資訊']);
+    const rows = parseCSVObjects(csvText, ['分數', '分數差額', '系列ID', '顏色', '牌組ID', '牌組名稱', '初彈發售日', '最新彈發售日', '最新彈發售日(含點卡)', '超連結', '參賽次數', '冠軍次數', '上位次數', '出場率', '上位率', '相關影片'], ['相關影片資訊']);
     const cards = [];
+    const imgurl = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/DeckIcon/webp-150/';
 
     for (const fields of rows) {
-
-        //const imgurl = 'https://res.cloudinary.com/mizuoni/image/upload/';
-        //const imgurl = 'https://i.postimg.cc/';
-        const imgurl = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/DeckIcon/webp-150/';
         const score = parseInt(fields['分數'], 10);
-        const diff = fields['分數差額'];
-        const series = fields['系列ID'];
-        const color = fields['顏色'];
-        const iconName = fields['牌組ID'];
-        const firstReleaseDate = fields['初彈發售日'];
-        const latestReleaseDate = fields['最新彈發售日'];
-        const latestReleaseDateWithPR = fields['最新彈發售日(含點卡)'];
-        const href = fields['超連結'];
-        //const src = iconName ? imgurl + PostimgID + '/' + iconName + '.jpg' : ''; //postimg的語法
-        const src = iconName ? imgurl + iconName + '.webp' : '';
+        const id = fields['牌組ID'];
+        if (isNaN(score) || !id) continue;
 
-        if (!isNaN(score) && src) {
-            cards.push({
-                id: iconName,
-                score,
-                color,
-                series,
-                diff,
-                src,
-                href: href || null,
-                statistics: [fields['參賽次數'], fields['冠軍次數'], fields['上位次數'], fields['出場率'], fields['上位率']],
-                videos: fields['相關影片'],
-                videoMetadata: fields['相關影片資訊'],
-                firstReleaseDate,
-                latestReleaseDate,
-                latestReleaseDateWithPR
-            });
-        }
+        cards.push({
+            id,
+            name: fields['牌組名稱'] || id,
+            score,
+            color: fields['顏色'],
+            series: fields['系列ID'],
+            diff: fields['分數差額'],
+            src: imgurl + id + '.webp',
+            href: fields['超連結'] || null,
+            statistics: [fields['參賽次數'], fields['冠軍次數'], fields['上位次數'], fields['出場率'], fields['上位率']],
+            videos: fields['相關影片'],
+            videoMetadata: fields['相關影片資訊'],
+            firstReleaseDate: fields['初彈發售日'],
+            latestReleaseDate: fields['最新彈發售日'],
+            latestReleaseDateWithPR: fields['最新彈發售日(含點卡)']
+        });
     }
     appearanceStatistics = calculateAppearanceStatistics(cards);
     return cards;
@@ -858,14 +847,14 @@ function detailRingIcon(state) {
     const outerPaths = [
         'M12 1C13 9 22 12 22 23C22 30 17.5 34 12 34C6.5 34 2 30 2 23C2 16 7 13 9 6C10 9 11 10 12 1Z',
         'M12 3C12 10 21 13 21 23C21 30 17 34 12 34C7 34 3 30 3 23C3 17 8 14 11 8C11.5 10 12 9 12 3Z',
-        'M12 0C14 8 22 11 22 22C22 30 18 34 12 34C6 34 2 34 2 22C2 15 6 12 8 5C10 8 11 8 12 0Z'
+        'M12 0C14 8 22 11 22 22C22 30 18 34 12 34C6 34 2 30 2 22C2 15 6 12 8 5C10 8 11 8 12 0Z'
     ];
     const innerPaths = [
         'M12 14C13 19 17 21 17 27C17 31 15 33 12 33C9 33 7 31 7 27C7 22 11 20 12 14Z',
         'M12 16C12 20 16 22 16 27C16 31 14 33 12 33C10 33 8 31 8 27C8 23 11 21 12 16Z',
         'M12 13C14 18 18 21 18 27C18 31 15 33 12 33C9 33 6 31 6 27C6 21 10 19 12 13Z'
     ];
-    if (state === 'cool' || state === 'low-sample') {
+    if (state === 'cool' || state === 'low-sample' || state === 'unknown') {
         return '<svg width="16" height="23" viewBox="0 0 24 34" aria-hidden="true">' +
             '<path d="' + outerPaths[0] + '" fill="none" stroke="#667085" stroke-width="2" stroke-linejoin="round"' +
             (state === 'low-sample' ? ' stroke-dasharray="3 3"' : '') + '/>' +
@@ -950,6 +939,18 @@ function renderDetailAppearance(card) {
     }
     container.appendChild(heading);
     if (item) {
+        const currentPosition = appearanceStatistics.max ? item.rate / appearanceStatistics.max * 100 : 0;
+        const meanPosition = appearanceStatistics.max ? appearanceStatistics.mean / appearanceStatistics.max * 100 : 0;
+        const upperScale = document.createElement('div');
+        upperScale.className = 'deck-detail-appearance-scale-upper';
+        upperScale.setAttribute('aria-hidden', 'true');
+        const currentLabel = document.createElement('div');
+        currentLabel.className = 'deck-detail-appearance-scale-row is-current';
+        currentLabel.style.setProperty('--position', currentPosition + '%');
+        const currentText = document.createElement('span');
+        setDetailText(currentText, item.rate.toFixed(2) + '%');
+        currentLabel.appendChild(currentText);
+        upperScale.appendChild(currentLabel);
         const bar = document.createElement('div');
         bar.className = 'deck-detail-appearance-bar';
         bar.setAttribute('role', 'img');
@@ -957,12 +958,28 @@ function renderDetailAppearance(card) {
             appearanceStatistics.max.toFixed(2) + '%，平均 ' + appearanceStatistics.mean.toFixed(2) + '%'));
         const fill = document.createElement('div');
         fill.className = 'deck-detail-appearance-fill';
-        fill.style.width = (appearanceStatistics.max ? item.rate / appearanceStatistics.max * 100 : 0) + '%';
+        fill.style.width = currentPosition + '%';
         const mean = document.createElement('div');
         mean.className = 'deck-detail-appearance-mean';
-        mean.style.left = (appearanceStatistics.max ? appearanceStatistics.mean / appearanceStatistics.max * 100 : 0) + '%';
+        mean.style.left = meanPosition + '%';
         bar.append(fill, mean);
-        container.appendChild(bar);
+        const lowerScale = document.createElement('div');
+        lowerScale.className = 'deck-detail-appearance-scale-lower';
+        lowerScale.setAttribute('aria-hidden', 'true');
+        const start = document.createElement('span');
+        setDetailText(start, '0%');
+        const end = document.createElement('span');
+        setDetailText(end, appearanceStatistics.max.toFixed(2) + '%');
+        lowerScale.append(start, end);
+        const meanLabel = document.createElement('div');
+        meanLabel.className = 'deck-detail-appearance-scale-row is-mean';
+        meanLabel.setAttribute('aria-hidden', 'true');
+        meanLabel.style.setProperty('--position', meanPosition + '%');
+        const meanText = document.createElement('span');
+        setDetailText(meanText, appearanceStatistics.mean.toFixed(2) + '%(平均)');
+        meanLabel.appendChild(meanText);
+        lowerScale.appendChild(meanLabel);
+        container.append(upperScale, bar, lowerScale);
     }
     const note = document.createElement('p');
     if (!appearanceStatistics.count) {
@@ -970,8 +987,8 @@ function renderDetailAppearance(card) {
     } else if (!item) {
         setDetailText(note, raw ? '此牌組出場率無效或不在比較資料中。' : '此牌組尚無出場率資料。');
     } else {
-        setDetailText(note, '長條以最高出場率 ' + appearanceStatistics.max.toFixed(2) +
-            '% 為滿格；直線表示全體平均 ' + appearanceStatistics.mean.toFixed(2) + '%。');
+        setDetailText(note, '滿格為最高出場率 ' + appearanceStatistics.max.toFixed(2) +
+            '%；直線表示全體平均 ' + appearanceStatistics.mean.toFixed(2) + '%。');
     }
     container.appendChild(note);
 }
@@ -993,9 +1010,9 @@ function renderDetailStats(card) {
     const participantsMatch = /^\s*(\d+)\s*$/.exec(decodeDisplayText(value(0)));
     const participants = participantsMatch ? Number(participantsMatch[1]) : NaN;
     const state = Number.isFinite(participants) && participants < 2 ? 'low-sample' :
-        (validRate && percentage >= 50 ? 'hot' :
-            (validRate && percentage >= 25 ? 'warm' : 'cool'));
-    ['hot', 'warm', 'cool', 'low-sample'].forEach(function (name) {
+        (!Number.isFinite(participants) || !validRate ? 'unknown' :
+            (percentage >= 50 ? 'hot' : (percentage >= 25 ? 'warm' : 'cool')));
+    ['hot', 'warm', 'cool', 'low-sample', 'unknown'].forEach(function (name) {
         ring.classList.remove('is-' + name);
     });
     ring.classList.add('is-' + state);
@@ -1004,8 +1021,13 @@ function renderDetailStats(card) {
     ring.style.setProperty('--rate', validRate ? percentage + '%' : '0%');
     document.getElementById('deck-detail-ring-icon').innerHTML = detailRingIcon(state);
     setDetailText(document.getElementById('deck-detail-placement-rate'), rate);
+    const temperatureTag = document.getElementById('deck-detail-temperature-tag');
+    const temperatureLabels = { hot: '火熱', warm: '升溫中', cool: '平穩', 'low-sample': '樣本少', unknown: '資料不足' };
+    temperatureTag.className = 'deck-detail-temperature-tag is-' + state;
+    setDetailText(temperatureTag, temperatureLabels[state]);
     setDetailText(document.getElementById('deck-detail-stats-summary'),
         '參賽 ' + value(0) + '　冠軍 ' + value(1) + '　上位 ' + value(2) +
+        (!Number.isFinite(participants) && value(0) !== '—' ? '　參賽次數資料無效。' : '') +
         (!validRate && rate !== '—' ? '　上位率資料無效，無法繪製圓環。' : ''));
 
     const chart = document.getElementById('deck-detail-chart');
@@ -1036,7 +1058,10 @@ function renderDetailStats(card) {
             if (!matches) return;
             const initial = row['事件類型'] === '\u521d\u59cb\u8a55\u5206';
             const change = row['事件類型'] === '\u5206\u6578\u7570\u52d5';
-            if (!initial && !change) return;
+            if (!initial && !change) {
+                entries.push({ type: 'event', row: row, score: null, index: index });
+                return;
+            }
             const score = number(row['新分']);
             const deltaMatch = change && /(?:^|\s)([+-]\d+(?:\.\d+)?|\u00b10)\s*$/.exec(row['標題']);
             const delta = deltaMatch ? (deltaMatch[1] === '\u00b10' ? 0 : Number(deltaMatch[1])) : null;
@@ -1054,10 +1079,21 @@ function renderDetailStats(card) {
         return a.row.dateKey - b.row.dateKey ||
             (a.type === 'game' ? 1 : 0) - (b.type === 'game' ? 1 : 0) || a.index - b.index;
     });
+    const firstScoreEntry = entries.find(function (entry) { return entry.type !== 'event'; });
+    let currentScore = null;
+    entries.forEach(function (entry) {
+        if (entry.type === 'event') {
+            entry.score = currentScore !== null ? currentScore :
+                (firstScoreEntry ? (firstScoreEntry.type === 'change' ?
+                    firstScoreEntry.score - firstScoreEntry.delta : firstScoreEntry.score) : null);
+        } else {
+            currentScore = entry.score;
+        }
+    });
     if (omittedGames) messages.push(omittedGames + ' 筆參賽紀錄缺少有效歷史分數，未列入走勢圖。');
     if (omittedEvents) messages.push(omittedEvents + ' 筆分數事件資料無效，未列入走勢圖。');
     if (!entries.length) {
-        if (!messages.length) messages.push('暫無參賽或分數事件紀錄。');
+        if (!messages.length) messages.push('暫無參賽或事件紀錄。');
         messages.forEach(function (text) {
             const message = document.createElement('p');
             setDetailText(message, text);
@@ -1068,19 +1104,20 @@ function renderDetailStats(card) {
 
     const width = Math.max(300, entries.length * 28 + 42);
     const scores = entries.reduce(function (values, entry) {
+        if (entry.type === 'event') return values;
         values.push(entry.score);
         if (entry.type === 'change') values.push(entry.score - entry.delta);
         return values;
     }, []);
-    const min = Math.min.apply(null, scores);
-    const max = Math.max.apply(null, scores);
+    const min = scores.length ? Math.min.apply(null, scores) : 0;
+    const max = scores.length ? Math.max.apply(null, scores) : 0;
     const firstInteger = Math.ceil(min);
     const lastInteger = Math.floor(max);
     const integerCount = Math.max(0, lastInteger - firstInteger + 1);
     const showIntegerTicks = Number.isSafeInteger(firstInteger) && Number.isSafeInteger(lastInteger) &&
         integerCount <= 1000;
     if (!showIntegerTicks) messages.push('分數範圍過大，僅顯示最高與最低刻度。');
-    const ticks = [max];
+    const ticks = scores.length ? [max] : [];
     if (showIntegerTicks) {
         for (let score = lastInteger; score >= firstInteger; score--) {
             if (score !== max && score !== min) ticks.push(score);
@@ -1088,7 +1125,19 @@ function renderDetailStats(card) {
     }
     if (min !== max) ticks.push(min);
     const plotHeight = showIntegerTicks ? Math.max(68, (max - min) * 16) : 68;
-    const chartHeight = plotHeight + 64;
+    const yForScore = function (score) {
+        return !scores.length || max === min ? 62 : 28 + (max - score) * plotHeight / (max - min);
+    };
+    const coords = entries.map(function (entry, index) {
+        return {
+            x: entries.length === 1 ? width / 2 : 26 + index * (width - 42) / (entries.length - 1),
+            y: yForScore(entry.score)
+        };
+    });
+    const labelY = entries.reduce(function (bottom, entry, index) {
+        return entry.type === 'change' && entry.delta < 0 ? Math.max(bottom, coords[index].y + 34) : bottom;
+    }, (max === min ? 62 : 28 + plotHeight) + 25);
+    const chartHeight = labelY + 3;
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + chartHeight);
@@ -1100,17 +1149,9 @@ function renderDetailStats(card) {
     svg.setAttribute('aria-label', decodeDisplayText('歷史分數走勢，由舊到新。' + entries.map(function (entry) {
         return entry.row['日期'] + ' ' + (entry.type === 'game' ?
             entry.score + '分 ' + (entry.row['名次'] || '參賽') :
-            entry.row['標題'] + ' 新分 ' + entry.score);
+            (entry.type === 'event' ? '事件 ' + entry.row['標題'] :
+                entry.row['標題'] + ' 分數：' + entry.score));
     }).join('；')));
-    const yForScore = function (score) {
-        return max === min ? 62 : 28 + (max - score) * plotHeight / (max - min);
-    };
-    const coords = entries.map(function (entry, index) {
-        return {
-            x: entries.length === 1 ? width / 2 : 26 + index * (width - 42) / (entries.length - 1),
-            y: yForScore(entry.score)
-        };
-    });
     ticks.forEach(function (score) {
         const y = yForScore(score);
         const gridLine = document.createElementNS(svgNS, 'line');
@@ -1133,6 +1174,7 @@ function renderDetailStats(card) {
     let previous = null;
     let inconsistent = 0;
     entries.forEach(function (entry, index) {
+        if (entry.type === 'event') return;
         const x = coords[index].x;
         const before = entry.type === 'change' ? entry.score - entry.delta : entry.score;
         if (previous === null || Math.abs(previous - before) > 1e-9) {
@@ -1156,24 +1198,52 @@ function renderDetailStats(card) {
         const group = document.createElementNS(svgNS, 'g');
         const title = document.createElementNS(svgNS, 'title');
         setDetailText(title, entry.row['日期'] + '　' + (entry.type === 'game' ?
-            entry.score + '分　' + (entry.row['名次'] || '參賽') : entry.row['標題'] + '　新分 ' + entry.score));
+            entry.score + '分　' + (entry.row['名次'] || '參賽') :
+            (entry.type === 'event' ? '事件　' + entry.row['標題'] :
+                entry.row['標題'] + '　分數：' + entry.score)));
         group.appendChild(title);
         if (entry.type === 'game') {
-            const circle = document.createElementNS(svgNS, 'circle');
-            circle.setAttribute('cx', x);
-            circle.setAttribute('cy', y);
-            circle.setAttribute('r', '6');
-            circle.setAttribute('class', detailResultClass(entry.row['名次']));
-            group.appendChild(circle);
+            if (entry.row['名次']) {
+                const resultClass = detailResultClass(entry.row['名次']);
+                const champion = resultClass === 'is-champion';
+                const marker = document.createElementNS(svgNS, 'path');
+                const scale = champion ? 0.75 : 0.95;
+                const centerX = 12;
+                const centerY = champion ? 12.5 : 10;
+                marker.setAttribute('class', (champion ? 'deck-detail-trend-trophy ' : 'deck-detail-trend-star ') +
+                    resultClass);
+                marker.setAttribute('d', champion
+                    ? 'M5 3h14v2h3v4c0 2.76-2.24 5-5 5h-.35A6.002 6.002 0 0 1 13 17.92V20h4v2H7v-2h4v-2.08A6.002 6.002 0 0 1 7.35 14H7c-2.76 0-5-2.24-5-5V5h3V3zm0 4H4v2c0 1.65 1.35 3 3 3V7H5zm14 0h-2v5c1.65 0 3-1.35 3-3V7h-1z'
+                    : 'M12 2c.6 4.8 3.2 7.4 8 8-4.8.6-7.4 3.2-8 8-.6-4.8-3.2-7.4-8-8 4.8-.6 7.4-3.2 8-8z');
+                marker.setAttribute('transform', 'translate(' + (x - centerX * scale) + ' ' +
+                    (y - centerY * scale) + ') scale(' + scale + ')');
+                group.appendChild(marker);
+            } else {
+                const circle = document.createElementNS(svgNS, 'circle');
+                circle.setAttribute('cx', x);
+                circle.setAttribute('cy', y);
+                circle.setAttribute('r', '6');
+                circle.setAttribute('class', detailResultClass(entry.row['名次']));
+                group.appendChild(circle);
+            }
+        } else if (entry.type === 'event') {
+            const diamond = document.createElementNS(svgNS, 'polygon');
+            diamond.setAttribute('class', 'deck-detail-trend-event-point');
+            diamond.setAttribute('points', x + ',' + (y - 6) + ' ' + (x + 6) + ',' + y + ' ' +
+                x + ',' + (y + 6) + ' ' + (x - 6) + ',' + y);
+            group.appendChild(diamond);
         } else if (entry.type === 'initial') {
             const pole = document.createElementNS(svgNS, 'line');
             pole.setAttribute('x1', x); pole.setAttribute('x2', x);
             pole.setAttribute('y1', y); pole.setAttribute('y2', y - 18);
             pole.setAttribute('stroke', '#b36e00'); pole.setAttribute('stroke-width', '2');
-            const flag = document.createElementNS(svgNS, 'polygon');
+            const flag = document.createElementNS(svgNS, 'rect');
             flag.setAttribute('class', 'deck-detail-trend-flag');
+            flag.setAttribute('x', x);
+            flag.setAttribute('y', y - 18);
+            flag.setAttribute('width', '10');
+            flag.setAttribute('height', '8');
             flag.setAttribute('fill', '#b36e00');
-            flag.setAttribute('points', x + ',' + (y - 18) + ' ' + (x + 10) + ',' + (y - 13) + ' ' + x + ',' + (y - 8));
             group.append(pole, flag);
         } else {
             const color = entry.delta > 0 ? '#c62828' : (entry.delta < 0 ? '#2e7d32' : '#667085');
@@ -1201,7 +1271,7 @@ function renderDetailStats(card) {
         }
         svg.appendChild(group);
     });
-    const labels = [[2, chartHeight - 3, '舊'], [width - 16, chartHeight - 3, '新']];
+    const labels = [[2, labelY, '舊'], [width - 16, labelY, '新']];
     labels.forEach(function (label) {
         const text = document.createElementNS(svgNS, 'text');
         text.setAttribute('x', label[0]);
@@ -1275,7 +1345,7 @@ function renderDetailHistory(card) {
             item.className = 'deck-detail-event ' + eventClass;
             const description = document.createElement('span');
             setDetailText(description, entry.row['標題'] +
-                (entry.row['新分'] !== '' ? '　新分 ' + entry.row['新分'] : ''));
+                (entry.row['新分'] !== '' ? '　分數：' + entry.row['新分'] : ''));
             item.appendChild(description);
         } else {
             const info = document.createElement('div');
@@ -1439,8 +1509,9 @@ function renderDetailVideos(card) {
 function openDeckDetail(card) {
     const dialog = document.getElementById('deck-detail-dialog');
     activeDetailCard = card;
+    dialog.dataset.deckColor = colorMap[card.color] || '';
     document.getElementById('deck-detail-image').src = card.src;
-    setDetailText(document.getElementById('deck-detail-title'), card.id);
+    setDetailText(document.getElementById('deck-detail-title'), card.name);
     setDetailText(document.getElementById('deck-detail-subtitle'), (seriesNames.get(card.series) || card.series) + '・' + card.color);
     setDetailText(document.getElementById('deck-detail-score'), card.score);
     const article = document.getElementById('deck-detail-article');
@@ -1459,14 +1530,49 @@ function openDeckDetail(card) {
     renderDetailAppearance(card);
     renderDetailVideos(card);
     renderDetailHistory(card);
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+        lockDetailPageScroll();
+        dialog.showModal();
+    }
     requestDetailSource('details');
     requestDetailSource('events');
+}
+
+function lockDetailPageScroll() {
+    if (detailPageScrollPosition) return;
+    detailPageScrollPosition = { x: window.scrollX, y: window.scrollY };
+    document.body.style.setProperty('--deck-detail-scroll-top', -detailPageScrollPosition.y + 'px');
+    document.body.style.setProperty('--deck-detail-scroll-left', -detailPageScrollPosition.x + 'px');
+    document.documentElement.classList.add('deck-detail-open');
+    window.scrollTo(0, 0);
+}
+
+function unlockDetailPageScroll() {
+    const scrollPosition = detailPageScrollPosition;
+    detailPageScrollPosition = null;
+    document.documentElement.classList.remove('deck-detail-open');
+    document.body.style.removeProperty('--deck-detail-scroll-top');
+    document.body.style.removeProperty('--deck-detail-scroll-left');
+    if (scrollPosition) window.scrollTo(scrollPosition.x, scrollPosition.y);
 }
 
 function setupDeckDetailDialog() {
     const dialog = document.getElementById('deck-detail-dialog');
     if (!dialog) return;
+    let backdropPressed = false;
+    function isBackdropEvent(event) {
+        if (event.target !== dialog) return false;
+        const rect = dialog.getBoundingClientRect();
+        return event.clientX < rect.left || event.clientX > rect.right ||
+            event.clientY < rect.top || event.clientY > rect.bottom;
+    }
+    dialog.addEventListener('pointerdown', function (event) {
+        backdropPressed = isBackdropEvent(event);
+    });
+    dialog.addEventListener('click', function (event) {
+        if (backdropPressed && isBackdropEvent(event)) dialog.close();
+        backdropPressed = false;
+    });
     document.getElementById('deck-detail-close').addEventListener('click', function () { dialog.close(); });
     dialog.querySelector('.deck-detail-filters').addEventListener('click', function (event) {
         const button = event.target.closest('[data-detail-filter]');
@@ -1478,7 +1584,10 @@ function setupDeckDetailDialog() {
         renderDetailHistory(activeDetailCard);
     });
     dialog.addEventListener('close', function () {
-        if (!dialog.open) activeDetailCard = null;
+        if (!dialog.open) {
+            activeDetailCard = null;
+            unlockDetailPageScroll();
+        }
     });
     document.getElementById('tier-rows-container').addEventListener('click', function (event) {
         const trigger = event.target.closest('.deck-detail-trigger');

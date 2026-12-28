@@ -33,6 +33,25 @@
         const first = cards.find(function (card) { return card.id === 'AOT-Y02'; });
         const second = cards.find(function (card) { return card.id === 'AOT-G02'; });
         assert(first && second, 'Fixture decks exist');
+        const nativeFetchTextWithProgress = w.fetchTextWithProgress;
+        w.fetchTextWithProgress = async function () {
+            return '分數,分數差額,系列ID,顏色,牌組ID,初彈發售日,最新彈發售日,最新彈發售日(含點卡),超連結,參賽次數,冠軍次數,上位次數,出場率,上位率,相關影片,相關影片資訊,牌組名稱\n' +
+                '10,,AOT,黃,AOT-Y02,,,,,2,1,1,10%,50%,,,測試牌組\n' +
+                '5,,AOT,綠,AOT-G02,,,,,2,0,1,10%,50%,,,  \n' +
+                ',,AOT,黃,INVALID,,,,,2,0,1,10%,50%,,,無效分數\n' +
+                '5,,AOT,黃,,,,,,2,0,1,10%,50%,,,無效ID\n';
+        };
+        let fixtureCards;
+        try {
+            fixtureCards = await w.loadCardsFromSheet();
+        } finally {
+            w.fetchTextWithProgress = nativeFetchTextWithProgress;
+            w.eval('appearanceStatistics = calculateAppearanceStatistics(allCards)');
+        }
+        assert(fixtureCards.length === 2 && fixtureCards[0].id === 'AOT-Y02' && fixtureCards[0].name === '測試牌組',
+            'Score sheet loads deck name separately from deck ID');
+        assert(fixtureCards[1].id === 'AOT-G02' && fixtureCards[1].name === 'AOT-G02',
+            'A blank deck name falls back to its ID during loading');
         assert(w.parseCSVObjects('a,b\r\n"one,\ntwo","x""y"\r\n', ['a', 'b'])[0].a === 'one,\ntwo',
             'CSV supports quoted commas and newlines');
         assert(w.parseCSVObjects('a,b\n1,0\n', ['a', 'b'])[0].b === '0', 'CSV preserves zero');
@@ -49,6 +68,25 @@
         assert(!w.youtubeVideoId('https://youtube.com.example.org/watch?v=LYliO-WeHdo'), 'Reject spoofed YouTube host');
 
         const dialog = d.getElementById('deck-detail-dialog');
+        const scrollTarget = Math.min(700, d.documentElement.scrollHeight - w.innerHeight);
+        w.scrollTo(0, scrollTarget);
+        const scrollPositionBeforeDialog = w.scrollY;
+        const contentTopBeforeDialog = d.querySelector('.tier-list-container').getBoundingClientRect().top;
+        w.openDeckDetail(first);
+        assert(scrollPositionBeforeDialog > 0 && w.scrollY === 0 &&
+            Math.abs(d.querySelector('.tier-list-container').getBoundingClientRect().top - contentTopBeforeDialog) < 1,
+            'Opening deck detail locks the page in place without moving its content');
+        dialog.close();
+        await waitFor(function () {
+            return !d.documentElement.classList.contains('deck-detail-open');
+        }, 'detail dialog scroll restoration');
+        assert(w.scrollY === scrollPositionBeforeDialog,
+            'Closing deck detail restores the main-page scroll position');
+        w.scrollTo(0, 0);
+        w.openDeckDetail(fixtureCards[1]);
+        assert(d.getElementById('deck-detail-title').textContent === 'AOT-G02',
+            'Deck detail displays the fallback name');
+        dialog.close();
         d.querySelector('[data-deck-id="AOT-Y02"] img').click();
         await waitFor(function () {
             return w.eval('detailSources.details.rows !== null && detailSources.events.rows !== null');
@@ -105,10 +143,12 @@
             return nativeFetch.apply(this, arguments);
         };
         first.href = 'https://example.com/article';
+        first.name = '測試牌組';
+        second.name = '另一個牌組';
         first.statistics = ['&#48;', '0', '0', '0.00%', '0.00%'];
         first.videos = 'https://www.youtube.com/watch?v=LYliO-WeHdo;https://youtu.be/cBN94-GfAR4';
         d.querySelector('[data-deck-id="AOT-Y02"] img').click();
-        assert(dialog.open && d.getElementById('deck-detail-title').textContent === first.id, 'View click opens detail');
+        assert(dialog.open && d.getElementById('deck-detail-title').textContent === '測試牌組', 'View click displays the deck name');
         await waitFor(function () { return d.getElementById('deck-detail-source-status').textContent.includes('載入失敗'); }, 'source failure');
         assert(d.getElementById('deck-detail-history').textContent.includes('系列事件'), 'Other source survives failure');
         d.querySelector('#deck-detail-source-status button').click();
@@ -124,26 +164,49 @@
             d.getElementById('deck-detail-stats-summary').textContent.includes('參賽 0') &&
             d.getElementById('deck-detail-stats').textContent.includes('0.00%'),
             'Stats decode entities and preserve zero and formatted percentages');
-        assert(d.getElementById('deck-detail-ring').classList.contains('is-low-sample'),
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-low-sample') &&
+            d.getElementById('deck-detail-temperature-tag').textContent === '樣本少',
             'Zero participation uses the low-sample ring');
         first.statistics[0] = '1';
         first.statistics[4] = '100.00%';
         w.renderDetailStats(first);
-        assert(d.getElementById('deck-detail-ring').classList.contains('is-low-sample'),
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-low-sample') &&
+            d.getElementById('deck-detail-temperature-tag').textContent === '樣本少',
             'One participation remains below the low-sample threshold');
         first.statistics[0] = '2';
         first.statistics[4] = '50.00%';
         w.renderDetailStats(first);
-        assert(d.getElementById('deck-detail-ring').classList.contains('is-hot'),
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-hot') &&
+            d.getElementById('deck-detail-temperature-tag').textContent === '火熱',
             'Two participations and a 50% rate qualify for the hot state');
+        first.statistics[4] = '49.99%';
+        w.renderDetailStats(first);
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-warm') &&
+            d.getElementById('deck-detail-temperature-tag').textContent === '升溫中',
+            'A rate below 50% uses the warm state');
         first.statistics[4] = '25.00%';
         w.renderDetailStats(first);
-        assert(d.getElementById('deck-detail-ring').classList.contains('is-warm'),
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-warm') &&
+            d.getElementById('deck-detail-temperature-tag').textContent === '升溫中',
             'A 25% placement rate qualifies for the warm state');
         first.statistics[4] = '24.99%';
         w.renderDetailStats(first);
-        assert(d.getElementById('deck-detail-ring').classList.contains('is-cool'),
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-cool') &&
+            d.getElementById('deck-detail-temperature-tag').textContent === '平穩',
             'A rate below 25% uses the cool state');
+        first.statistics[0] = '';
+        first.statistics[4] = '100%';
+        w.renderDetailStats(first);
+        assert(d.getElementById('deck-detail-ring').classList.contains('is-unknown') &&
+            d.getElementById('deck-detail-temperature-tag').textContent === '資料不足' &&
+            !d.querySelector('#deck-detail-ring .deck-detail-ring-ember'),
+            'Missing participation does not imply a temperature');
+        first.statistics[0] = 'invalid';
+        w.renderDetailStats(first);
+        assert(d.getElementById('deck-detail-stats-summary').textContent.includes('參賽次數資料無效') &&
+            d.getElementById('deck-detail-temperature-tag').textContent === '資料不足',
+            'Invalid participation is reported without a temperature');
+        first.statistics[0] = '2';
         assert(rows[2].textContent.includes('A&B') && rows[2].textContent.includes('參賽'),
             'CSV entities decode and empty ranks show participation');
         assert(rows[6].querySelector('.deck-detail-mixed img').alt.includes('AOT-G02') &&
@@ -151,14 +214,45 @@
             'Mixed decks display a thumbnail or an identifiable fallback');
         rows[6].querySelector('.deck-detail-mixed img').dispatchEvent(new w.Event('error'));
         assert(rows[6].querySelector('.deck-detail-mixed').textContent === 'AOT-G02', 'Failed thumbnail retains its ID');
-        const circles = Array.from(d.querySelectorAll('#deck-detail-chart circle'));
-        assert(circles.length === 4 && circles[0].classList.contains('is-champion') &&
-            circles[1].classList.contains('is-placed') && circles[2].classList.contains('is-participated') &&
-            Number(circles[0].getAttribute('cy')) > Number(circles[1].getAttribute('cy')) &&
-            Number(circles[2].getAttribute('cy')) > Number(circles[0].getAttribute('cy')),
-            'Trend shows chronological scores, result colors and zero');
+        const points = Array.from(d.querySelectorAll('#deck-detail-chart circle, #deck-detail-chart .deck-detail-trend-star, #deck-detail-chart .deck-detail-trend-trophy'));
+        const pointY = function (point) {
+            const bounds = point.getBoundingClientRect();
+            return bounds.top + bounds.height / 2;
+        };
+        assert(points.length === 4 && points[0].classList.contains('is-champion') &&
+            points[0].classList.contains('deck-detail-trend-trophy') &&
+            points[0].tagName.toLowerCase() === 'path' && points[1].classList.contains('is-placed') &&
+            points[1].classList.contains('deck-detail-trend-star') &&
+            points[1].tagName.toLowerCase() === 'path' && points[2].classList.contains('is-participated') &&
+            points[2].tagName.toLowerCase() === 'circle' &&
+            points[0].getBoundingClientRect().width > points[2].getBoundingClientRect().width &&
+            points[1].getBoundingClientRect().width > points[2].getBoundingClientRect().width &&
+            pointY(points[0]) > pointY(points[1]) && pointY(points[2]) > pointY(points[0]),
+            'Trend uses larger trophy and four-point star markers for ranked results');
+        const trophyPoint = d.querySelector('#deck-detail-chart svg').createSVGPoint();
+        function trophyFillAt(x, y) {
+            trophyPoint.x = x;
+            trophyPoint.y = y;
+            return points[0].isPointInFill(trophyPoint);
+        }
+        assert(trophyFillAt(3, 8) && !trophyFillAt(4.5, 8) &&
+            !trophyFillAt(19.5, 8) && trophyFillAt(21, 8),
+            'Both trophy handles retain an outer edge around their openings');
+        const championLegend = d.querySelector('.deck-detail-legend-champion-icon');
+        const placedLegend = d.querySelector('.deck-detail-legend-placed-icon');
+        assert(championLegend && championLegend.textContent.indexOf('🏆') === 0 &&
+            placedLegend && placedLegend.textContent === '✦' &&
+            !d.querySelector('.deck-detail-legend i.is-champion, .deck-detail-legend i.is-placed') &&
+            w.getComputedStyle(championLegend).color === w.getComputedStyle(points[0]).fill &&
+            w.getComputedStyle(placedLegend).color === w.getComputedStyle(points[1]).fill,
+            'Legend emoji use the same colors as the trend markers without old icon elements');
+        const eventPoint = d.querySelector('#deck-detail-chart .deck-detail-trend-event-point');
+        assert(eventPoint && w.getComputedStyle(eventPoint).stroke === 'rgb(13, 148, 136)' &&
+            w.getComputedStyle(eventPoint).fill === 'none' &&
+            eventPoint.parentElement.querySelector('title').textContent.includes('系列事件'),
+            'Trend marks non-score events with a hollow teal diamond');
         const championBadge = rows[6].querySelector('.deck-detail-rank');
-        assert(w.getComputedStyle(championBadge).backgroundColor === w.getComputedStyle(circles[0]).fill &&
+        assert(w.getComputedStyle(championBadge).backgroundColor === w.getComputedStyle(points[0]).fill &&
             w.getComputedStyle(championBadge).color === 'rgb(255, 255, 255)',
             'Champion badge matches the trend point and uses white text');
         assert(d.getElementById('deck-detail-chart').textContent.includes('1 筆') &&
@@ -192,7 +286,7 @@
         });
         w.renderDetailHistory(first);
         const placedBadges = Array.from(d.querySelectorAll('#deck-detail-history .deck-detail-rank'));
-        const placedPoints = Array.from(d.querySelectorAll('#deck-detail-chart circle'));
+        const placedPoints = Array.from(d.querySelectorAll('#deck-detail-chart circle, #deck-detail-chart .deck-detail-trend-star, #deck-detail-chart .deck-detail-trend-trophy'));
         assert(placedBadges.length === 4 && placedPoints.length === 4 &&
             placedBadges.every(function (badge, index) {
                 return badge.classList.contains('is-placed') &&
@@ -262,11 +356,43 @@
             d.querySelector('.deck-detail-appearance-mean').style.left === '62.5%' &&
             d.getElementById('deck-detail-appearance').textContent.includes('第 3 名／共 4'),
             'Appearance bar uses maximum, mean and valid population');
+        [240, 430].forEach(function (width) {
+            frame.width = String(width);
+            [rateCards[3], rateCards[0]].forEach(function (card) {
+                w.renderDetailAppearance(card);
+                const bar = d.querySelector('.deck-detail-appearance-bar').getBoundingClientRect();
+                const current = d.querySelector('.deck-detail-appearance-scale-row.is-current span').getBoundingClientRect();
+                const average = d.querySelector('.deck-detail-appearance-scale-row.is-mean span').getBoundingClientRect();
+                const meanMarker = d.querySelector('.deck-detail-appearance-mean').getBoundingClientRect();
+                const start = d.querySelector('.deck-detail-appearance-scale-lower > span').getBoundingClientRect();
+                const isZero = card.id === 'D';
+                assert(current.bottom <= bar.top + 1 && Math.abs(average.top - start.top) < 1 &&
+                    d.querySelector('.deck-detail-appearance-scale-row.is-mean').textContent === '2.50%(平均)',
+                    'Current rate is above the bar and average shares the endpoints row at ' + width + 'px');
+                assert(Math.abs((isZero ? current.left : current.right) - (isZero ? bar.left : bar.right)) < 1 &&
+                    Math.abs((meanMarker.left + meanMarker.width / 2) - (bar.left + bar.width * 0.625)) < 1 &&
+                    Math.abs((average.left + average.width * 0.625) - (bar.left + bar.width * 0.625)) < 1,
+                    'Zero, maximum and average labels align with the correct bar positions at ' + width + 'px');
+                assert(average.left >= bar.left - 1 && average.right <= bar.right + 1,
+                    'Average label remains inside the bar width at ' + width + 'px');
+                assert(!d.querySelector('.deck-detail-appearance-current') && meanMarker.width > 0 &&
+                    Array.from(d.querySelectorAll('.deck-detail-appearance-scale-lower span')).every(function (label) {
+                        return ['none', 'normal'].includes(w.getComputedStyle(label, '::before').content);
+                    }), 'Only the average has a visible marker at ' + width + 'px');
+            });
+        });
+        frame.width = '430';
         w.testAppearance = w.calculateAppearanceStatistics([rateCards[3]]);
         w.eval('appearanceStatistics = window.testAppearance');
         w.renderDetailAppearance(rateCards[3]);
         assert(d.querySelector('.deck-detail-appearance-fill').style.width === '0%' &&
-            d.querySelector('.deck-detail-appearance-mean').style.left === '0%',
+            d.querySelector('.deck-detail-appearance-mean').style.left === '0%' &&
+            Math.abs(d.querySelector('.deck-detail-appearance-scale-row.is-mean span').getBoundingClientRect().left -
+                d.querySelector('.deck-detail-appearance-bar').getBoundingClientRect().left) < 1 &&
+            Math.abs(d.querySelector('.deck-detail-appearance-scale-row.is-current span').getBoundingClientRect().left -
+                d.querySelector('.deck-detail-appearance-bar').getBoundingClientRect().left) < 1 &&
+            Math.abs(d.querySelector('.deck-detail-appearance-scale-row.is-mean span').getBoundingClientRect().top -
+                d.querySelector('.deck-detail-appearance-scale-lower > span').getBoundingClientRect().top) < 1,
             'All-zero appearance rates do not divide by zero');
         w.testAppearance = w.calculateAppearanceStatistics([rateCards[4], rateCards[5]]);
         w.eval('appearanceStatistics = window.testAppearance');
@@ -298,17 +424,23 @@
             '2024/1/2,初始評分,牌組,AOT-Y02,初始評分,0\n' +
             '2024/1/3,分數異動,牌組,AOT-Y02,分數異動 +2,2\n' +
             '2024/1/4,分數異動,牌組,AOT-Y02,分數異動 -1,1\n' +
-            '2024/1/5,分數異動,牌組,AOT-Y02,分數異動 ±0,1\n';
+            '2024/1/5,分數異動,牌組,AOT-Y02,分數異動 ±0,1\n' +
+            '2024/1/6,其他事件,牌組,AOT-Y02,非賽事活動,\n';
         sources.details.rows = w.parseCSVObjects(trendDetails, sources.details.columns);
         sources.events.rows = w.parseCSVObjects(trendEvents, sources.events.columns);
         sources.details.rows.concat(sources.events.rows).forEach(function (row) { row.dateKey = w.detailDateKey(row['日期']); });
         w.renderDetailHistory(first);
         const trendSvg = d.querySelector('#deck-detail-chart svg');
+        const initialFlag = trendSvg.querySelector('.deck-detail-trend-flag');
         const descriptions = Array.from(trendSvg.querySelectorAll('g > title')).map(function (title) { return title.textContent; });
         assert(trendSvg.querySelectorAll('.deck-detail-trend-flag').length === 1 &&
+            initialFlag.tagName.toLowerCase() === 'rect' && initialFlag.getAttribute('width') === '10' &&
+            initialFlag.getAttribute('height') === '10' &&
             trendSvg.querySelectorAll('.deck-detail-trend-arrow').length === 2 &&
-            trendSvg.textContent.includes('±0') && trendSvg.querySelectorAll('circle').length === 3,
-            'Trend displays initial flag, up and down arrows, zero change and all tournaments');
+            trendSvg.textContent.includes('±0') && trendSvg.querySelectorAll('circle').length === 2 &&
+            trendSvg.querySelectorAll('.deck-detail-trend-trophy').length === 1 &&
+            trendSvg.querySelectorAll('.deck-detail-trend-event-point').length === 1,
+            'Trend displays score events, a hollow diamond and trophy tournament marker');
         assert(descriptions[0].includes('2024/1/1') && descriptions[1].includes('初始評分') &&
             descriptions[2].includes('+2') && descriptions[3].includes('冠軍'),
             'Trend keeps pre-initial tournaments and places same-day events first');
@@ -320,6 +452,14 @@
         const box = trendSvg.getBBox();
         assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= trendSvg.viewBox.baseVal.width &&
             box.y + box.height <= trendSvg.viewBox.baseVal.height, 'Trend markers fit inside the SVG');
+        const timeLabels = Array.from(trendSvg.querySelectorAll('text')).filter(function (text) {
+            return text.textContent === '舊' || text.textContent === '新';
+        });
+        const bottomGrid = Math.max.apply(null, Array.from(trendSvg.querySelectorAll('.deck-detail-trend-grid-line'))
+            .map(function (line) { return Number(line.getAttribute('y1')); }));
+        assert(timeLabels.length === 2 && timeLabels.every(function (text) {
+            return Number(text.getAttribute('y')) === bottomGrid + 25;
+        }), 'Time labels sit closer to the trend plot');
         for (let i = 0; i < 4; i++) sources.events.rows.push(Object.assign({}, sources.events.rows[3]));
         w.renderDetailHistory(first);
         const longTrend = d.querySelector('#deck-detail-chart svg');
@@ -339,14 +479,14 @@
         const gridSvg = d.querySelector('#deck-detail-chart svg');
         const gridLabels = Array.from(gridSvg.querySelectorAll('.deck-detail-trend-grid-label'));
         const gridLines = Array.from(gridSvg.querySelectorAll('.deck-detail-trend-grid-line'));
-        const gridPoints = gridSvg.querySelectorAll('circle');
+        const gridPoints = gridSvg.querySelectorAll('circle, .deck-detail-trend-star, .deck-detail-trend-trophy');
         assert(gridLabels.map(function (label) { return label.textContent; }).join(',') === '6,5,4,3' &&
             gridLines.length === 4 && gridLines.every(function (line, index) {
                 return line.getAttribute('stroke-dasharray') &&
                     Number(gridLabels[index].getAttribute('y')) === Number(line.getAttribute('y1')) + 3;
             }) &&
-            gridLines[0].getAttribute('y1') === gridPoints[1].getAttribute('cy') &&
-            gridLines[3].getAttribute('y1') === gridPoints[0].getAttribute('cy'),
+            Math.abs(gridLines[0].getBoundingClientRect().top - pointY(gridPoints[1])) < 1 &&
+            Math.abs(gridLines[3].getBoundingClientRect().top - pointY(gridPoints[0])) < 1,
             'Trend grid shows every integer between scores and aligns with points');
         sources.details.rows[0]['歷史分數'] = '3.5';
         sources.details.rows[1]['歷史分數'] = '4.5';
@@ -358,6 +498,22 @@
         w.renderDetailStats(first);
         assert(d.querySelectorAll('#deck-detail-chart .deck-detail-trend-grid-line').length === 1,
             'A single score has one grid line');
+        const singleSvg = d.querySelector('#deck-detail-chart svg');
+        const singleLabel = Array.from(singleSvg.querySelectorAll('text')).find(function (text) {
+            return text.textContent === '舊';
+        });
+        assert(Number(singleLabel.getAttribute('y')) -
+            Number(singleSvg.querySelector('.deck-detail-trend-grid-line').getAttribute('y1')) === 25,
+            'Time labels stay near the plot for a single score');
+        sources.details.rows = [];
+        sources.events.rows = [Object.assign({}, savedTrendEvents[3], { '標題': '分數異動 -1', '新分': '0' })];
+        w.renderDetailStats(first);
+        const fallingSvg = d.querySelector('#deck-detail-chart svg');
+        const fallingText = Array.from(fallingSvg.querySelectorAll('text'));
+        const deltaBox = fallingText.find(function (text) { return text.textContent === '-1'; }).getBBox();
+        const newBox = fallingText.find(function (text) { return text.textContent === '新'; }).getBBox();
+        assert(deltaBox.y + deltaBox.height <= newBox.y,
+            'Time labels do not overlap a downward score annotation');
         sources.details.rows = savedTrendDetails;
         sources.events.rows = savedTrendEvents;
         const invalidEvent = Object.assign({}, sources.events.rows[0], {
@@ -375,6 +531,15 @@
         w.renderDetailHistory(first);
         assert(d.querySelector('#deck-detail-chart .deck-detail-trend-flag') &&
             !d.querySelector('#deck-detail-chart circle'), 'Events render even when no tournaments exist');
+        sources.events.rows = [Object.assign({}, savedTrendEvents[0], {
+            '事件類型': '其他事件', '標題': '沒有分數的事件', '新分': ''
+        })];
+        w.renderDetailStats(first);
+        const eventOnlyChart = d.querySelector('#deck-detail-chart svg');
+        assert(eventOnlyChart && eventOnlyChart.querySelectorAll('.deck-detail-trend-event-point').length === 1 &&
+            !eventOnlyChart.querySelector('.deck-detail-trend-grid-line') &&
+            eventOnlyChart.getAttribute('aria-label').includes('沒有分數的事件'),
+            'Non-score events remain visible when no score records exist');
         sources.details.rows = w.parseCSVObjects(trendDetails, sources.details.columns);
         sources.details.rows.forEach(function (row) { row.dateKey = w.detailDateKey(row['日期']); });
         sources.events.rows = null;
@@ -397,6 +562,60 @@
         assert(d.getElementById('deck-detail-videos-status').textContent.includes('1 筆') &&
             d.querySelectorAll('#deck-detail-videos a').length === 2, 'Invalid video is reported without hiding valid videos');
 
+        const header = d.querySelector('.deck-detail-header');
+        const colorProbe = d.createElement('span');
+        d.body.appendChild(colorProbe);
+        function rgba(value) {
+            colorProbe.style.color = value;
+            const parts = w.getComputedStyle(colorProbe).color.match(/[\d.]+/g).map(Number);
+            return [parts[0], parts[1], parts[2], parts.length > 3 ? parts[3] : 1];
+        }
+        function luminance(rgb) {
+            const channels = rgb.slice(0, 3).map(function (value) {
+                const channel = value / 255;
+                return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+        }
+        const headerTints = new Set();
+        let fallbackBackground;
+        [['紅', 'ua-red'], ['藍', 'ua-blue'], ['綠', 'ua-green'],
+            ['紫', 'ua-purple'], ['黃', 'ua-yellow'], ['無', ''], ['', ''], ['未知', '']].forEach(function (entry) {
+            w.openDeckDetail(Object.assign({}, first, { color: entry[0] }));
+            const style = w.getComputedStyle(header);
+            assert(dialog.dataset.deckColor === entry[1], 'Header follows deck color ' + entry[0]);
+            const tint = rgba(style.getPropertyValue('--deck-detail-header-tint').trim());
+            const base = rgba(style.backgroundColor);
+            assert(base[3] === 1, 'Sticky header background is opaque for ' + entry[0]);
+            const background = tint.slice(0, 3).map(function (channel, i) {
+                return channel * tint[3] + base[i] * (1 - tint[3]);
+            });
+            if (entry[1]) {
+                headerTints.add(background.join(','));
+            } else if (fallbackBackground) {
+                assert(background.join(',') === fallbackBackground, 'Unrecognized colors share the fallback background');
+            } else {
+                fallbackBackground = background.join(',');
+            }
+            [header.querySelector('h2'), header.querySelector('p'), header.querySelector('a'),
+                header.querySelector('strong'), header.querySelector('.deck-detail-score span'),
+                header.querySelector('button')].forEach(function (element) {
+                const foreground = rgba(w.getComputedStyle(element).color);
+                const text = foreground.slice(0, 3).map(function (channel, i) {
+                    return channel * foreground[3] + background[i] * (1 - foreground[3]);
+                });
+                const light = Math.max(luminance(text), luminance(background));
+                const dark = Math.min(luminance(text), luminance(background));
+                assert((light + 0.05) / (dark + 0.05) >= 4.5,
+                    'Header text contrast for ' + entry[0] + ': ' + element.tagName);
+            });
+        });
+        assert(headerTints.size === 5, 'All five deck colors have distinct header backgrounds');
+        assert(!headerTints.has(fallbackBackground), 'Fallback background differs from the five deck colors');
+        colorProbe.remove();
+        const layoutCard = Object.assign({}, first, { videos: first.videos + ';https://youtu.be/LYliO-WeHdo' });
+        w.openDeckDetail(layoutCard);
+
         const container = d.querySelector('.tier-list-container');
         const host = d.createElement('div');
         const outer = d.createElement('div');
@@ -414,15 +633,46 @@
                 d.body.classList.add('tier-list-blogger-host');
                 container.classList.add('in-blogger-host');
                 dialog.close();
-                w.openDeckDetail(first);
+                w.openDeckDetail(layoutCard);
             }
             [430, 1600].forEach(function (width) {
                 frame.width = String(width);
+                frame.height = '400';
+                const detailBody = d.querySelector('.deck-detail-body');
+                detailBody.scrollTop = 0;
                 const rect = dialog.getBoundingClientRect();
                 const viewport = d.documentElement.clientWidth;
                 assert(rect.width <= viewport && Math.abs(rect.left - (viewport - rect.width) / 2) < 2,
                     'Dialog fits and centers at ' + width + 'px, Blogger=' + blogger +
                     ': left=' + rect.left + ', width=' + rect.width + ', viewport=' + viewport);
+                [['1', '100%'], ['2', '50%'], ['2', '25%'], ['2', '0%']].forEach(function (values) {
+                    const card = Object.assign({}, layoutCard, {
+                        statistics: [values[0], '0', '0', '0%', values[1]]
+                    });
+                    w.renderDetailStats(card);
+                    const stats = d.getElementById('deck-detail-stats').getBoundingClientRect();
+                    const ring = d.getElementById('deck-detail-ring').getBoundingClientRect();
+                    const tag = d.getElementById('deck-detail-temperature-tag').getBoundingClientRect();
+                    const content = d.querySelector('.deck-detail-stats-content').getBoundingClientRect();
+                    assert(tag.top >= ring.bottom && tag.left >= stats.left && tag.right <= content.left &&
+                        ring.right <= content.left && content.right <= stats.right,
+                        'Temperature ring and label fit beside stats at ' + width + 'px, Blogger=' + blogger);
+                });
+                w.renderDetailStats(layoutCard);
+                const headerTop = header.getBoundingClientRect().top;
+                const statsTop = d.getElementById('deck-detail-stats').getBoundingClientRect().top;
+                assert(Math.abs(detailBody.getBoundingClientRect().top - header.getBoundingClientRect().bottom) < 2,
+                    'Detail scrollbar starts below header at ' + width + 'px, Blogger=' + blogger);
+                detailBody.scrollTop = 200;
+                assert(detailBody.scrollTop > 0 && dialog.scrollTop === 0 &&
+                    Math.abs(header.getBoundingClientRect().top - headerTop) < 2 &&
+                    d.getElementById('deck-detail-stats').getBoundingClientRect().top < statsTop,
+                    'Header stays fixed while detail content scrolls at ' + width + 'px, Blogger=' + blogger);
+                detailBody.scrollTop = detailBody.scrollHeight;
+                const videosStatus = d.getElementById('deck-detail-videos-status').getBoundingClientRect();
+                assert(videosStatus.bottom <= dialog.getBoundingClientRect().bottom + 2 &&
+                    videosStatus.bottom >= header.getBoundingClientRect().bottom,
+                    'Bottom of detail content remains accessible at ' + width + 'px, Blogger=' + blogger);
                 if (width === 430) {
                     const scroller = d.querySelector('.deck-detail-timeline-scroll');
                     assert(scroller.scrollHeight > scroller.clientHeight, 'Mobile timeline scrolls vertically, Blogger=' + blogger);
@@ -436,6 +686,7 @@
         d.body.classList.remove('tier-list-blogger-host');
         container.classList.remove('in-blogger-host');
         frame.width = '430';
+        frame.height = '800';
         d.querySelector('[data-detail-filter="events"]').click();
         w.openDeckDetail(second);
         assert(d.getElementById('deck-detail-history').textContent.includes('另一場') &&
@@ -455,6 +706,7 @@
         w.openDeckDetail(first);
         assert(d.querySelectorAll('#deck-detail-chart circle').length === 1 &&
             d.getElementById('deck-detail-placement-rate').textContent === '—' &&
+            d.getElementById('deck-detail-temperature-tag').textContent === '資料不足' &&
             d.getElementById('deck-detail-ring').style.getPropertyValue('--rate') === '0%',
             'Single zero-score record and missing placement rate render safely');
         sources.details.rows = [zeroRow, Object.assign({}, zeroRow)];
@@ -465,6 +717,7 @@
         first.statistics[4] = '120%';
         w.openDeckDetail(first);
         assert(d.getElementById('deck-detail-stats-summary').textContent.includes('上位率資料無效') &&
+            d.getElementById('deck-detail-temperature-tag').textContent === '資料不足' &&
             d.getElementById('deck-detail-ring').style.getPropertyValue('--rate') === '0%',
             'Invalid placement rates are reported rather than plotted');
         sources.details.rows = savedDetails;
@@ -482,7 +735,7 @@
         pending.details(new w.Response(details, { status: 200 }));
         pending.events(new w.Response(events, { status: 200 }));
         await waitFor(function () { return d.getElementById('deck-detail-history').textContent.includes('另一場'); }, 'pending source and reopened dialog');
-        assert(dialog.open && d.getElementById('deck-detail-title').textContent === second.id &&
+        assert(dialog.open && d.getElementById('deck-detail-title').textContent === '另一個牌組' &&
             !d.getElementById('deck-detail-history').textContent.includes('測試賽'),
             'Reopening and switching while loading preserves the active deck');
         d.getElementById('deck-detail-close').click();
