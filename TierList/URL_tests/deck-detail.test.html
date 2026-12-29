@@ -586,6 +586,7 @@
         }
         const headerTints = new Set();
         let fallbackBackground;
+        let redTagColor;
         [['紅', 'ua-red'], ['藍', 'ua-blue'], ['綠', 'ua-green'],
             ['紫', 'ua-purple'], ['黃', 'ua-yellow'], ['無', ''], ['', ''], ['未知', '']].forEach(function (entry) {
             w.openDeckDetail(Object.assign({}, first, { color: entry[0] }));
@@ -602,6 +603,11 @@
             assert(colorTag.hidden === !entry[1] &&
                 (!entry[1] || colorTag.textContent === entry[0] + '色牌組'),
                 'Header color tag follows deck color ' + entry[0]);
+            if (entry[1] === 'ua-red') redTagColor = w.getComputedStyle(colorTag).color;
+            if (entry[1] === 'ua-yellow') {
+                assert(w.getComputedStyle(colorTag).color === redTagColor,
+                    'Yellow color tag text matches other color tags');
+            }
             const tint = rgba(style.getPropertyValue('--deck-detail-header-tint').trim());
             const base = rgba(style.backgroundColor);
             assert(base[3] === 1, 'Sticky header background is opaque for ' + entry[0]);

@@ -1049,10 +1049,6 @@ html.deck-detail-open body {
     display: none;
 }
 
-.deck-detail-dialog[data-deck-color="ua-yellow"] .deck-detail-color-tag {
-    color: #1c2230;
-}
-
 .deck-detail-score {
     text-align: center;
     white-space: nowrap;
