@@ -1295,6 +1295,10 @@ html.deck-detail-open body {
     background: #929eaf;
 }
 
+.deck-detail-legend .is-participated {
+    border-radius: 50%;
+}
+
 .deck-detail-legend .deck-detail-legend-champion-icon {
     margin-right: 4px;
     color: var(--deck-detail-champion);

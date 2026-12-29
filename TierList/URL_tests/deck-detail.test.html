@@ -270,6 +270,10 @@
             w.getComputedStyle(championLegend).color === w.getComputedStyle(points[0]).fill &&
             w.getComputedStyle(placedLegend).color === w.getComputedStyle(points[1]).fill,
             'Legend emoji use the same colors as the trend markers without old icon elements');
+        const participatedLegend = d.querySelector('.deck-detail-legend i.is-participated');
+        assert(w.getComputedStyle(participatedLegend).borderRadius === '50%' &&
+            w.getComputedStyle(participatedLegend).backgroundColor === w.getComputedStyle(points[2]).fill,
+            'Participation legend uses a circle matching the trend marker');
         const eventPoint = d.querySelector('#deck-detail-chart .deck-detail-trend-event-point');
         assert(eventPoint && w.getComputedStyle(eventPoint).stroke === 'rgb(13, 148, 136)' &&
             w.getComputedStyle(eventPoint).fill === 'none' &&
