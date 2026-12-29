@@ -949,10 +949,13 @@ html.deck-detail-open body {
 .deck-detail-header {
     --deck-detail-header-tint: rgba(212, 165, 116, 0.14);
     --deck-detail-header-border: var(--accent-2);
+    box-sizing: border-box;
     display: flex;
     flex: none;
     align-items: center;
     gap: 14px;
+    max-height: 45vh;
+    overflow-y: auto;
     padding: 16px;
     border-bottom: 2px solid var(--deck-detail-header-border);
     background-color: #fff;
@@ -1006,6 +1009,7 @@ html.deck-detail-open body {
 
 .deck-detail-header img {
     box-sizing: border-box;
+    flex: none;
     width: 80px;
     height: 80px;
     border: 2px solid var(--panel-border);
@@ -1017,6 +1021,7 @@ html.deck-detail-open body {
 .deck-detail-heading {
     flex: 1;
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .deck-detail-heading h2,
@@ -1049,10 +1054,14 @@ html.deck-detail-open body {
     display: none;
 }
 
-.deck-detail-score {
+.deck-detail-header .deck-detail-score {
     box-sizing: border-box;
     flex: none;
     flex-direction: column;
+    width: 90px;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
     padding: 8px 10px;
     border: 0;
     border-radius: 10px;
@@ -1070,7 +1079,8 @@ html.deck-detail-open body {
     line-height: 1;
 }
 
-.deck-detail-score span {
+.deck-detail-header .deck-detail-score > span {
+    position: static;
     font-size: 12px;
 }
 
@@ -1086,7 +1096,8 @@ html.deck-detail-open body {
 }
 
 .deck-detail-stats {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     gap: 18px;
     padding: 14px 16px;
@@ -1094,7 +1105,6 @@ html.deck-detail-open body {
 }
 
 .deck-detail-temperature {
-    flex: none;
     text-align: center;
 }
 
@@ -1243,8 +1253,9 @@ html.deck-detail-open body {
 }
 
 .deck-detail-stats-content {
-    flex: 1;
     min-width: 0;
+    padding: 14px 16px;
+    text-align: center;
 }
 
 .deck-detail-chart {
@@ -1255,6 +1266,7 @@ html.deck-detail-open body {
     display: block;
     max-width: none;
     height: auto;
+    margin: 0 auto;
 }
 
 .deck-detail-chart p {
@@ -1268,6 +1280,7 @@ html.deck-detail-open body {
 .deck-detail-legend {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 4px 14px;
 }
 
@@ -1337,16 +1350,25 @@ html.deck-detail-open body {
 }
 
 .deck-detail-appearance {
-    padding: 10px 16px 14px;
-    border-bottom: 1px solid #e3e6ec;
+    text-align: left;
     font-size: 13px;
 }
 
 .deck-detail-appearance-heading {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px 12px;
+    font-weight: 700;
+}
+
+.deck-detail-appearance-description,
+.deck-detail-appearance-ranking,
+.deck-detail-appearance-population {
+    display: block;
+}
+
+.deck-detail-appearance-value {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 22px;
+    line-height: 1.2;
 }
 
 .deck-detail-appearance-tag {
@@ -1357,6 +1379,22 @@ html.deck-detail-open body {
     background: #2b3347;
     color: #fff;
     font-size: 12px;
+}
+
+.deck-detail-appearance-description,
+.deck-detail-appearance-population,
+.deck-detail-appearance-top {
+    color: #667085;
+    font-size: 12px;
+}
+
+.deck-detail-appearance-top {
+    font-weight: 400;
+}
+
+.deck-detail-appearance-ranking {
+    margin-top: 10px;
+    font-size: 17px;
 }
 
 .deck-detail-appearance-bar {
@@ -1667,6 +1705,10 @@ html.deck-detail-open body {
         height: 50px;
     }
 
+    .deck-detail-header .deck-detail-score {
+        width: 64px;
+    }
+
     .deck-detail-heading h2 {
         font-size: 18px;
     }
@@ -1682,6 +1724,35 @@ html.deck-detail-open body {
 
     .deck-detail-videos a {
         flex-basis: 180px;
+    }
+}
+
+@media (max-width: 400px) {
+    .deck-detail-header {
+        display: grid;
+        grid-template-columns: 50px minmax(0, 1fr) 64px;
+        grid-template-rows: 28px auto;
+        grid-template-areas:
+            "image heading close"
+            "image heading score";
+        align-items: start;
+    }
+
+    .deck-detail-header img {
+        grid-area: image;
+    }
+
+    .deck-detail-heading {
+        grid-area: heading;
+    }
+
+    .deck-detail-header .deck-detail-score {
+        grid-area: score;
+    }
+
+    .deck-detail-header button {
+        grid-area: close;
+        justify-self: end;
     }
 }
 

@@ -1,0 +1,211 @@
+
+<div class="deck-stats">
+
+  <div class="stats-header">
+    <h3>牌組表現統計</h3>
+  </div>
+
+  <div class="stats-grid">
+
+    <!-- 上位率 -->
+    <div class="stat-card">
+      <div class="stat-title">
+        <span>上位率</span>
+        <span class="stat-tag">平穩</span>
+      </div>
+
+      <div class="donut">
+        <div class="donut-value">
+          <strong>16%</strong>
+          <small>上位率</small>
+        </div>
+      </div>
+
+      <div class="stat-detail">
+        3 次上位 / 19 次參賽
+      </div>
+    </div>
+
+    <!-- 出場率 -->
+    <div class="stat-card">
+      <div class="stat-title">
+        <span>出場率</span>
+        <span class="stat-tag">熱門</span>
+      </div>
+
+      <div class="rate-value">8.76%</div>
+
+      <div class="rate-bar">
+        <div class="rate-fill"></div>
+        <div class="average-marker"></div>
+      </div>
+
+      <div class="rate-scale">
+        <span>0%</span>
+        <span>8.76%</span>
+      </div>
+
+      <div class="stat-detail">
+        平均 0.57% ｜ 第 1 名 / 共 392 副
+      </div>
+    </div>
+
+  </div>
+</div>
+<style>
+
+.deck-stats {
+  padding: 16px;
+}
+
+.stats-header {
+  margin-bottom: 12px;
+}
+
+.stats-header h3 {
+  font-size: 16px;
+  margin: 0;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.stat-card {
+  background: #faf9f6;
+  border: 1px solid #ebe7df;
+  border-radius: 12px;
+  padding: 14px;
+  min-width: 0;
+}
+
+.stat-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.stat-tag {
+  font-size: 10px;
+  color: #8b7445;
+  background: #eee7d8;
+  padding: 3px 8px;
+  border-radius: 12px;
+}
+
+/* 上位率圓環 */
+.donut {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: conic-gradient(
+    #c49a48 0% 16%,
+    #dfe2e5 16% 100%
+  );
+  display: grid;
+  place-items: center;
+  margin: 8px auto;
+}
+
+.donut::before {
+  content: "";
+  position: absolute;
+}
+
+.donut-value {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: #faf9f6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.donut-value strong {
+  font-size: 20px;
+}
+
+.donut-value small {
+  font-size: 10px;
+  color: #888;
+}
+
+.stat-detail {
+  font-size: 11px;
+  color: #888;
+  text-align: center;
+  margin-top: 12px;
+  line-height: 1.5;
+}
+
+/* 出場率 */
+.rate-value {
+  font-size: 26px;
+  font-weight: 700;
+  margin: 18px 0;
+}
+
+.rate-bar {
+  height: 12px;
+  background: #dfe2e5;
+  border-radius: 20px;
+  position: relative;
+}
+
+.rate-fill {
+  width: 100%;
+  height: 100%;
+  background: #c49a48;
+  border-radius: inherit;
+}
+
+.average-marker {
+  position: absolute;
+  left: 6.5%;
+  top: -4px;
+  width: 2px;
+  height: 20px;
+  background: #64748b;
+}
+
+.rate-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #888;
+  margin-top: 7px;
+}
+
+/* 手機版 */
+@media (max-width: 500px) {
+  .stats-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    padding: 10px;
+  }
+
+  .donut {
+    width: 80px;
+    height: 80px;
+  }
+
+  .donut-value {
+    width: 64px;
+    height: 64px;
+  }
+
+  .rate-value {
+    font-size: 22px;
+  }
+}
+</style>

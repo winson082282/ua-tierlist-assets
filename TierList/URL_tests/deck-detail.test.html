@@ -103,6 +103,47 @@
         w.openDeckDetail(fixtureCards[1]);
         assert(d.getElementById('deck-detail-title').textContent === 'AOT-G02',
             'Deck detail displays the fallback name');
+        const responsiveHeader = d.querySelector('.deck-detail-header');
+        const responsiveTitle = d.getElementById('deck-detail-title');
+        const responsiveSubtitle = d.getElementById('deck-detail-subtitle');
+        const responsiveArticle = d.getElementById('deck-detail-article');
+        const savedTitle = responsiveTitle.textContent;
+        const savedSubtitle = responsiveSubtitle.textContent;
+        const savedArticleHidden = responsiveArticle.hidden;
+        responsiveTitle.textContent = '很長的牌組名稱ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.repeat(3);
+        responsiveSubtitle.textContent = '很長的系列名稱ABCDEFGHIJKLMNOPQRSTUVWXYZ'.repeat(2);
+        responsiveArticle.hidden = false;
+        frame.height = '480';
+        [240, 375, 430, 600, 860].forEach(function (width) {
+            frame.width = String(width);
+            const headerRect = responsiveHeader.getBoundingClientRect();
+            const parts = ['#deck-detail-image', '.deck-detail-heading', '.deck-detail-score', '#deck-detail-close']
+                .map(function (selector) { return d.querySelector(selector).getBoundingClientRect(); });
+            const scoreValue = d.querySelector('.deck-detail-score strong').getBoundingClientRect();
+            const scoreCaption = d.querySelector('.deck-detail-score span').getBoundingClientRect();
+            const overlap = parts.some(function (a, index) {
+                return parts.slice(index + 1).some(function (b) {
+                    return a.left < b.right - 1 && a.right > b.left + 1 &&
+                        a.top < b.bottom - 1 && a.bottom > b.top + 1;
+                });
+            });
+            assert(!overlap && responsiveHeader.scrollWidth <= responsiveHeader.clientWidth &&
+                scoreCaption.top >= scoreValue.bottom - 1 &&
+                parts[2].top >= headerRect.top && parts[2].bottom <= headerRect.bottom &&
+                parts[3].top >= headerRect.top && parts[3].bottom <= headerRect.bottom &&
+                d.querySelector('.deck-detail-body').getBoundingClientRect().height > 0,
+                'Long header content and controls fit without overlap at ' + width + 'px');
+            if (responsiveHeader.scrollHeight > responsiveHeader.clientHeight) {
+                responsiveHeader.scrollTop = responsiveHeader.scrollHeight;
+                assert(responsiveHeader.scrollTop > 0, 'Long header remains scrollable at ' + width + 'px');
+                responsiveHeader.scrollTop = 0;
+            }
+        });
+        responsiveTitle.textContent = savedTitle;
+        responsiveSubtitle.textContent = savedSubtitle;
+        responsiveArticle.hidden = savedArticleHidden;
+        frame.width = '430';
+        frame.height = '800';
         dialog.close();
         d.querySelector('[data-deck-id="AOT-Y02"] img').click();
         await waitFor(function () {
@@ -374,8 +415,17 @@
         w.renderDetailAppearance(rateCards[2]);
         assert(d.querySelector('.deck-detail-appearance-fill').style.width === '50%' &&
             d.querySelector('.deck-detail-appearance-mean').style.left === '62.5%' &&
-            d.getElementById('deck-detail-appearance').textContent.includes('第 3 名／共 4'),
+            d.querySelector('.deck-detail-appearance-ranking').textContent === '第 3 名（前 75%）' &&
+            d.querySelector('.deck-detail-appearance-population').textContent === '共 4 副牌組',
             'Appearance bar uses maximum, mean and valid population');
+        const appearance = d.getElementById('deck-detail-appearance');
+        assert(Array.from(appearance.children).map(function (element) { return element.className; }).join('|') ===
+            'deck-detail-appearance-heading|deck-detail-appearance-value|deck-detail-appearance-tag|deck-detail-appearance-description|' +
+            'deck-detail-appearance-scale-upper|deck-detail-appearance-bar|deck-detail-appearance-scale-lower|' +
+            'deck-detail-appearance-ranking|deck-detail-appearance-population|' &&
+            d.querySelector('.deck-detail-appearance-value').textContent === '2%' &&
+            d.querySelector('.deck-detail-appearance-description').textContent === '全體牌組中的出場比例',
+            'Appearance shows its value, description and ranking in the requested order');
         [240, 430].forEach(function (width) {
             frame.width = String(width);
             [rateCards[3], rateCards[0]].forEach(function (card) {
@@ -419,6 +469,12 @@
         w.renderDetailAppearance(rateCards[4]);
         assert(d.getElementById('deck-detail-appearance').textContent.includes('暫無有效') &&
             !d.querySelector('.deck-detail-appearance-fill'), 'Missing appearance population is explicit');
+        w.testAppearance = w.calculateAppearanceStatistics(rateCards);
+        w.eval('appearanceStatistics = window.testAppearance');
+        w.renderDetailAppearance(rateCards[5]);
+        assert(d.getElementById('deck-detail-appearance').textContent.includes('出場率無效') &&
+            !d.querySelector('.deck-detail-appearance-ranking'),
+            'An invalid appearance rate reports the error without a ranking');
         const categoryCards = Array.from({ length: 20 }, function (_, index) {
             return { id: String(index), statistics: ['', '', '', (20 - index) + '%', ''] };
         });

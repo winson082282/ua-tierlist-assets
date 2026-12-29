@@ -921,24 +921,25 @@ function renderDetailAppearance(card) {
     const item = appearanceStatistics.byId.get(card.id);
     const heading = document.createElement('div');
     heading.className = 'deck-detail-appearance-heading';
-    const current = document.createElement('span');
+    setDetailText(heading, '出場率');
+    const current = document.createElement('strong');
+    current.className = 'deck-detail-appearance-value';
     const raw = card.statistics && card.statistics[3];
-    setDetailText(current, '出場率 ' + (raw || '—'));
-    heading.appendChild(current);
+    setDetailText(current, raw || '—');
+    const description = document.createElement('span');
+    description.className = 'deck-detail-appearance-description';
+    setDetailText(description, '全體牌組中的出場比例');
+    container.append(heading, current);
     if (item) {
-        const top = Math.round(item.rank / appearanceStatistics.count * 100);
         const high = (appearanceStatistics.mean + appearanceStatistics.max) / 2;
         const low = appearanceStatistics.mean / 2;
         const tag = document.createElement('span');
         tag.className = 'deck-detail-appearance-tag';
         setDetailText(tag, item.rate > high ? '熱門' :
             (item.rate >= appearanceStatistics.mean ? '常見' : (item.rate >= low ? '稀有' : '極罕見')));
-        current.appendChild(tag);
-        const ranking = document.createElement('span');
-        setDetailText(ranking, '第 ' + item.rank + ' 名／共 ' + appearanceStatistics.count + ' 副牌（前 ' + top + '%）');
-        heading.appendChild(ranking);
+        container.appendChild(tag);
     }
-    container.appendChild(heading);
+    container.appendChild(description);
     if (item) {
         const currentPosition = appearanceStatistics.max ? item.rate / appearanceStatistics.max * 100 : 0;
         const meanPosition = appearanceStatistics.max ? appearanceStatistics.mean / appearanceStatistics.max * 100 : 0;
@@ -981,16 +982,23 @@ function renderDetailAppearance(card) {
         meanLabel.appendChild(meanText);
         lowerScale.appendChild(meanLabel);
         container.append(upperScale, bar, lowerScale);
+        const ranking = document.createElement('strong');
+        ranking.className = 'deck-detail-appearance-ranking';
+        setDetailText(ranking, '第 ' + item.rank + ' 名');
+        const top = document.createElement('span');
+        top.className = 'deck-detail-appearance-top';
+        setDetailText(top, '（前 ' + Math.round(item.rank / appearanceStatistics.count * 100) + '%）');
+        ranking.appendChild(top);
+        const population = document.createElement('span');
+        population.className = 'deck-detail-appearance-population';
+        setDetailText(population, '共 ' + appearanceStatistics.count + ' 副牌組');
+        container.append(ranking, population);
     }
     const note = document.createElement('p');
-    if (!appearanceStatistics.count) {
-        setDetailText(note, '全體牌組暫無有效出場率資料。');
-    } else if (!item) {
-        setDetailText(note, raw ? '此牌組出場率無效或不在比較資料中。' : '此牌組尚無出場率資料。');
-    } else {
-        setDetailText(note, '滿格為最高出場率 ' + appearanceStatistics.max.toFixed(2) +
-            '%；直線表示全體平均 ' + appearanceStatistics.mean.toFixed(2) + '%。');
-    }
+    setDetailText(note, !appearanceStatistics.count ? '全體牌組暫無有效出場率資料。' :
+        (!item ? (raw ? '此牌組出場率無效或不在比較資料中。' : '此牌組尚無出場率資料。') :
+            '滿格為最高出場率 ' + appearanceStatistics.max.toFixed(2) +
+            '%；直線表示全體平均 ' + appearanceStatistics.mean.toFixed(2) + '%。'));
     container.appendChild(note);
 }
 
