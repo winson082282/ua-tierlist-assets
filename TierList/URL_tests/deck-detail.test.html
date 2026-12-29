@@ -262,7 +262,7 @@
         const appearanceBeforeFilter = d.getElementById('deck-detail-appearance').textContent;
         assert(Array.from(d.querySelectorAll('[data-detail-filter]')).map(function (button) {
             return button.textContent;
-        }).join('/') === '全部/只看賽事/只看上位/只看事件', 'Timeline filters appear in the requested order');
+        }).join('/') === '全部/賽事5/上位2/事件2', 'Timeline filters appear with current counts in the requested order');
         d.querySelector('[data-detail-filter="tournaments"]').click();
         assert(d.querySelectorAll('#deck-detail-history li').length === 5 &&
             !d.querySelector('#deck-detail-history .deck-detail-event') &&
@@ -297,7 +297,8 @@
         d.querySelector('[data-detail-filter="tournaments"]').click();
         assert(!d.getElementById('deck-detail-history-empty').hidden &&
             d.getElementById('deck-detail-history-empty').textContent.includes('沒有符合') &&
-            !d.querySelector('#deck-detail-history li'),
+            !d.querySelector('#deck-detail-history li') &&
+            d.querySelector('[data-detail-filter="tournaments"]').disabled,
             'Tournament filter shows an empty state when only events exist');
         sources.details.rows = detailRows;
         d.querySelector('[data-detail-filter="all"]').click();
@@ -404,12 +405,12 @@
         });
         w.testAppearance = w.calculateAppearanceStatistics(categoryCards);
         w.eval('appearanceStatistics = window.testAppearance');
-        const categories = [1, 5, 6].map(function (index) {
+        const categories = [0, 5, 10, 19].map(function (index) {
             w.renderDetailAppearance(categoryCards[index]);
             return d.querySelector('.deck-detail-appearance-tag').textContent;
         });
-        assert(categories.join('/') === '熱門/常見/少見',
-            'Appearance categories follow the rounded 10% and 30% boundaries');
+        assert(categories.join('/') === '熱門/常見/稀有/極罕見',
+            'Appearance categories follow the mean, high and low rate thresholds');
         w.oldAppearance = oldAppearance;
         w.eval('appearanceStatistics = window.oldAppearance');
         w.renderDetailAppearance(first);
@@ -584,6 +585,17 @@
             w.openDeckDetail(Object.assign({}, first, { color: entry[0] }));
             const style = w.getComputedStyle(header);
             assert(dialog.dataset.deckColor === entry[1], 'Header follows deck color ' + entry[0]);
+            const detailImage = d.getElementById('deck-detail-image');
+            const colorCard = d.querySelector('.deck-card.' + entry[1]);
+            assert(detailImage.className === entry[1] &&
+                w.getComputedStyle(detailImage).borderTopWidth === '2px' &&
+                (!entry[1] || w.getComputedStyle(detailImage).borderTopColor ===
+                    (colorCard && w.getComputedStyle(colorCard).borderTopColor)),
+                'Header image follows deck color border ' + entry[0]);
+            const colorTag = d.getElementById('deck-detail-color-tag');
+            assert(colorTag.hidden === !entry[1] &&
+                (!entry[1] || colorTag.textContent === entry[0] + '色牌組'),
+                'Header color tag follows deck color ' + entry[0]);
             const tint = rgba(style.getPropertyValue('--deck-detail-header-tint').trim());
             const base = rgba(style.backgroundColor);
             assert(base[3] === 1, 'Sticky header background is opaque for ' + entry[0]);
@@ -695,8 +707,15 @@
             'Opening another deck resets the timeline filter');
         const emptyCard = Object.assign({}, second, { id: 'TEST-NO-DATA', series: 'TEST', videos: '', href: '' });
         w.openDeckDetail(emptyCard);
+        const emptyVideosStatus = d.getElementById('deck-detail-videos-status');
         assert(!d.getElementById('deck-detail-history-empty').hidden &&
-            d.getElementById('deck-detail-videos-status').textContent.includes('暫無') &&
+            Array.from(d.querySelectorAll('[data-detail-filter]:not([data-detail-filter="all"])'))
+                .every(function (button) { return button.disabled; }) &&
+            emptyVideosStatus.textContent.includes('暫無') &&
+            emptyVideosStatus.classList.contains('deck-detail-videos-status-empty') &&
+            emptyVideosStatus.querySelector('.deck-detail-videos-empty-icon') &&
+            w.getComputedStyle(emptyVideosStatus).textAlign === 'center' &&
+            w.getComputedStyle(emptyVideosStatus).flexDirection === 'column' &&
             d.getElementById('deck-detail-article').hidden, 'Empty history and videos show empty states');
 
         const savedDetails = sources.details.rows;

@@ -929,9 +929,12 @@ function renderDetailAppearance(card) {
     heading.appendChild(current);
     if (item) {
         const top = Math.round(item.rank / appearanceStatistics.count * 100);
+        const high = (appearanceStatistics.mean + appearanceStatistics.max) / 2;
+        const low = appearanceStatistics.mean / 2;
         const tag = document.createElement('span');
         tag.className = 'deck-detail-appearance-tag';
-        setDetailText(tag, top <= 10 ? '熱門' : (top <= 30 ? '常見' : '少見'));
+        setDetailText(tag, item.rate > high ? '熱門' :
+            (item.rate >= appearanceStatistics.mean ? '常見' : (item.rate >= low ? '稀有' : '極罕見')));
         current.appendChild(tag);
         const ranking = document.createElement('span');
         setDetailText(ranking, '第 ' + item.rank + ' 名／共 ' + appearanceStatistics.count + ' 副牌（前 ' + top + '%）');
@@ -991,10 +994,6 @@ function renderDetailAppearance(card) {
             '%；直線表示全體平均 ' + appearanceStatistics.mean.toFixed(2) + '%。');
     }
     container.appendChild(note);
-}
-
-function detailResultClass(rank) {
-    return rank === '\u51a0\u8ecd' ? 'is-champion' : (rank ? 'is-placed' : 'is-participated');
 }
 
 function renderDetailStats(card) {
@@ -1204,14 +1203,13 @@ function renderDetailStats(card) {
         group.appendChild(title);
         if (entry.type === 'game') {
             if (entry.row['名次']) {
-                const resultClass = detailResultClass(entry.row['名次']);
-                const champion = resultClass === 'is-champion';
+                const champion = entry.row['名次'] === '\u51a0\u8ecd';
                 const marker = document.createElementNS(svgNS, 'path');
                 const scale = champion ? 0.75 : 0.95;
                 const centerX = 12;
                 const centerY = champion ? 12.5 : 10;
                 marker.setAttribute('class', (champion ? 'deck-detail-trend-trophy ' : 'deck-detail-trend-star ') +
-                    resultClass);
+                    (champion ? 'is-champion' : 'is-placed'));
                 marker.setAttribute('d', champion
                     ? 'M5 3h14v2h3v4c0 2.76-2.24 5-5 5h-.35A6.002 6.002 0 0 1 13 17.92V20h4v2H7v-2h4v-2.08A6.002 6.002 0 0 1 7.35 14H7c-2.76 0-5-2.24-5-5V5h3V3zm0 4H4v2c0 1.65 1.35 3 3 3V7H5zm14 0h-2v5c1.65 0 3-1.35 3-3V7h-1z'
                     : 'M12 2c.6 4.8 3.2 7.4 8 8-4.8.6-7.4 3.2-8 8-.6-4.8-3.2-7.4-8-8 4.8-.6 7.4-3.2 8-8z');
@@ -1223,7 +1221,7 @@ function renderDetailStats(card) {
                 circle.setAttribute('cx', x);
                 circle.setAttribute('cy', y);
                 circle.setAttribute('r', '6');
-                circle.setAttribute('class', detailResultClass(entry.row['名次']));
+                circle.setAttribute('class', 'is-participated');
                 group.appendChild(circle);
             }
         } else if (entry.type === 'event') {
@@ -1326,6 +1324,17 @@ function renderDetailHistory(card) {
         return b.row.dateKey - a.row.dateKey ||
             (a.type === b.type ? a.index - b.index : (a.type === 'events' ? -1 : 1));
     });
+    const filterCounts = {
+        tournaments: entries.filter(function (entry) { return entry.type === 'details'; }).length,
+        placed: entries.filter(function (entry) { return entry.type === 'details' && entry.row['名次']; }).length,
+        events: entries.filter(function (entry) { return entry.type === 'events'; }).length
+    };
+    const filterLabels = { tournaments: '賽事', placed: '上位', events: '事件' };
+    Object.keys(filterCounts).forEach(function (filter) {
+        const button = document.querySelector('[data-detail-filter="' + filter + '"]');
+        setDetailText(button, filterLabels[filter] + filterCounts[filter]);
+        button.disabled = filterCounts[filter] === 0;
+    });
     const visible = entries.filter(function (entry) {
         return detailHistoryFilter === 'all' ||
             (detailHistoryFilter === 'tournaments' && entry.type === 'details') ||
@@ -1386,7 +1395,9 @@ function renderDetailHistory(card) {
             const score = document.createElement('strong');
             setDetailText(score, entry.row['歷史分數'] === '' ? '—' : entry.row['歷史分數'] + '分');
             const rank = document.createElement('span');
-            rank.className = 'deck-detail-rank ' + detailResultClass(entry.row['名次']);
+            rank.className = 'deck-detail-rank' + (entry.row['名次']
+                ? (entry.row['名次'] === '\u51a0\u8ecd' ? ' is-champion' : ' is-placed')
+                : '');
             setDetailText(rank, entry.row['名次'] || '參賽');
             result.append(score, rank);
             item.appendChild(result);
@@ -1396,7 +1407,7 @@ function renderDetailHistory(card) {
     const loading = Object.keys(detailSources).some(function (key) {
         return !detailSources[key].rows;
     });
-    setDetailText(document.getElementById('deck-detail-history-count'), '共 ' + visible.length + ' 筆，此區可上下捲動');
+    setDetailText(document.getElementById('deck-detail-history-count'), '此區可上下捲動，共 ' + visible.length + ' 筆');
     scroll.hidden = visible.length === 0;
     empty.hidden = visible.length > 0 || loading;
     setDetailText(empty, entries.length ? '沒有符合篩選條件的紀錄。' : '暫無參賽或事件紀錄。');
@@ -1503,16 +1514,30 @@ function renderDetailVideos(card) {
         container.appendChild(link);
     });
     if (invalid) errors.unshift('有 ' + invalid + ' 筆影片網址無效，無法顯示。');
-    setDetailText(status, errors.length ? errors.join(' ') : (urls.length ? '' : '暫無相關影片。'));
+    const isEmpty = errors.length === 0 && urls.length === 0;
+    status.classList.toggle('deck-detail-videos-status-empty', isEmpty);
+    if (isEmpty) {
+        status.innerHTML = '<svg class="deck-detail-videos-empty-icon" viewBox="0 0 24 24" ' +
+            'aria-hidden="true" focusable="false"><rect x="3" y="6" width="12" height="12" rx="2"/>' +
+            '<path d="M15 10l5-3v10l-5-3"/></svg><span>暫無相關影片。</span>';
+    } else {
+        setDetailText(status, errors.length ? errors.join(' ') : '');
+    }
 }
 
 function openDeckDetail(card) {
     const dialog = document.getElementById('deck-detail-dialog');
     activeDetailCard = card;
-    dialog.dataset.deckColor = colorMap[card.color] || '';
-    document.getElementById('deck-detail-image').src = card.src;
+    const colorClass = colorMap[card.color] || '';
+    dialog.dataset.deckColor = colorClass;
+    const image = document.getElementById('deck-detail-image');
+    image.src = card.src;
+    image.className = colorClass;
     setDetailText(document.getElementById('deck-detail-title'), card.name);
-    setDetailText(document.getElementById('deck-detail-subtitle'), (seriesNames.get(card.series) || card.series) + '・' + card.color);
+    setDetailText(document.getElementById('deck-detail-subtitle'), seriesNames.get(card.series) || card.series);
+    const colorTag = document.getElementById('deck-detail-color-tag');
+    colorTag.hidden = !colorClass;
+    setDetailText(colorTag, colorClass ? card.color + '色牌組' : '');
     setDetailText(document.getElementById('deck-detail-score'), card.score);
     const article = document.getElementById('deck-detail-article');
     const articleUrl = card.href && safeHttpUrl(card.href);
@@ -1576,7 +1601,7 @@ function setupDeckDetailDialog() {
     document.getElementById('deck-detail-close').addEventListener('click', function () { dialog.close(); });
     dialog.querySelector('.deck-detail-filters').addEventListener('click', function (event) {
         const button = event.target.closest('[data-detail-filter]');
-        if (!button || !activeDetailCard) return;
+        if (!button || button.disabled || !activeDetailCard) return;
         detailHistoryFilter = button.dataset.detailFilter;
         dialog.querySelectorAll('[data-detail-filter]').forEach(function (filter) {
             filter.setAttribute('aria-pressed', String(filter === button));

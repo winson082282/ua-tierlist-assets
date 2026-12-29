@@ -290,6 +290,7 @@
       <div class="deck-detail-heading">
         <h2 id="deck-detail-title"></h2>
         <p id="deck-detail-subtitle"></p>
+        <span id="deck-detail-color-tag" class="deck-detail-color-tag" hidden></span>
         <a id="deck-detail-article" target="_blank" rel="noopener noreferrer" hidden>查看構築文章 ↗</a>
       </div>
       <div class="deck-detail-score"><strong id="deck-detail-score"></strong><span>目前分數</span></div>
@@ -327,12 +328,12 @@
         <div id="deck-detail-source-status" aria-live="polite"></div>
         <div class="deck-detail-filters" role="group" aria-label="篩選參賽與事件紀錄">
           <button type="button" data-detail-filter="all" aria-pressed="true">全部</button>
-          <button type="button" data-detail-filter="tournaments" aria-pressed="false">只看賽事</button>
-          <button type="button" data-detail-filter="placed" aria-pressed="false">只看上位</button>
-          <button type="button" data-detail-filter="events" aria-pressed="false">只看事件</button>
+          <button type="button" data-detail-filter="tournaments" aria-pressed="false">賽事</button>
+          <button type="button" data-detail-filter="placed" aria-pressed="false">上位</button>
+          <button type="button" data-detail-filter="events" aria-pressed="false">事件</button>
         </div>
         <p id="deck-detail-history-count" class="deck-detail-history-count" aria-live="polite"></p>
-        <div class="deck-detail-timeline-scroll" tabindex="0" aria-label="參賽與事件紀錄，此區可上下捲動">
+        <div class="deck-detail-timeline-scroll" tabindex="0" aria-label="此區可上下捲動">
           <ol id="deck-detail-history" class="deck-detail-timeline"></ol>
         </div>
         <p id="deck-detail-history-empty" hidden></p>
