@@ -29,6 +29,12 @@
         }, 'page initialization');
         const w = frame.contentWindow;
         const d = frame.contentDocument;
+        const svgElement = w.createSvgElement('rect', { x: 0, 'stroke-width': 2, 'aria-label': 'A & B' });
+        assert(svgElement.namespaceURI === 'http://www.w3.org/2000/svg' &&
+            svgElement.getAttribute('x') === '0' && svgElement.getAttribute('stroke-width') === '2' &&
+            svgElement.getAttribute('aria-label') === 'A & B' &&
+            w.createSvgElement('g').attributes.length === 0,
+            'SVG helper sets attributes and supports elements without attributes');
         const cards = w.eval('allCards');
         const first = cards.find(function (card) { return card.id === 'AOT-Y02'; });
         const second = cards.find(function (card) { return card.id === 'AOT-G02'; });

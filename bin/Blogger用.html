@@ -288,9 +288,9 @@
     <header class="deck-detail-header">
       <img id="deck-detail-image" alt="">
       <div class="deck-detail-heading">
-        <h2 id="deck-detail-title"></h2>
-        <p id="deck-detail-subtitle"></p>
         <span id="deck-detail-color-tag" class="deck-detail-color-tag" hidden></span>
+        <p id="deck-detail-subtitle"></p>
+        <h2 id="deck-detail-title"></h2>
         <a id="deck-detail-article" target="_blank" rel="noopener noreferrer" hidden>查看構築文章 ↗</a>
       </div>
       <div class="deck-detail-score"><strong id="deck-detail-score"></strong><span>目前分數</span></div>
@@ -605,6 +605,14 @@ const detailSources = {
 let imageObserver = null;
 let currentSortMode = 'color'; // 'color'：顏色優先；'first'：初彈；'latest'：最新彈；'latestPR'：最新彈(含點卡)
 let prioritizeDiffBadge = true; // 是否將有 diff-badge 的卡片排在同分數段最前面
+
+function createSvgElement(tagName, attributes = {}) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tagName);
+    Object.keys(attributes).forEach(function (name) {
+        element.setAttribute(name, attributes[name]);
+    });
+    return element;
+}
 
 function loadDeckImage(img) {
     if (!img || img.dataset.loaded === 'true') return;
@@ -1564,10 +1572,6 @@ function renderDetailAppearance(card) {
     container.appendChild(note);
 }
 
-function detailResultClass(rank) {
-    return rank === '\u51a0\u8ecd' ? 'is-champion' : (rank ? 'is-placed' : 'is-participated');
-}
-
 function renderDetailStats(card) {
     const statistics = card.statistics || [];
     const value = function (index) {
@@ -1709,38 +1713,38 @@ function renderDetailStats(card) {
         return entry.type === 'change' && entry.delta < 0 ? Math.max(bottom, coords[index].y + 34) : bottom;
     }, (max === min ? 62 : 28 + plotHeight) + 25);
     const chartHeight = labelY + 3;
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + chartHeight);
-    svg.setAttribute('width', width);
-    svg.setAttribute('height', chartHeight);
+    const svg = createSvgElement('svg', {
+        viewBox: '0 0 ' + width + ' ' + chartHeight,
+        width: width,
+        height: chartHeight,
+        role: 'img',
+        'aria-label': decodeDisplayText('歷史分數走勢，由舊到新。' + entries.map(function (entry) {
+            return entry.row['日期'] + ' ' + (entry.type === 'game' ?
+                entry.score + '分 ' + (entry.row['名次'] || '參賽') :
+                (entry.type === 'event' ? '事件 ' + entry.row['標題'] :
+                    entry.row['標題'] + ' 分數：' + entry.score));
+        }).join('；'))
+    });
     const gameCount = entries.filter(function (entry) { return entry.type === 'game'; }).length;
     if (gameCount <= 9) svg.style.width = 'min(' + width + 'px, ' + (width / 3) + '%)';
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', decodeDisplayText('歷史分數走勢，由舊到新。' + entries.map(function (entry) {
-        return entry.row['日期'] + ' ' + (entry.type === 'game' ?
-            entry.score + '分 ' + (entry.row['名次'] || '參賽') :
-            (entry.type === 'event' ? '事件 ' + entry.row['標題'] :
-                entry.row['標題'] + ' 分數：' + entry.score));
-    }).join('；')));
     ticks.forEach(function (score) {
         const y = yForScore(score);
-        const gridLine = document.createElementNS(svgNS, 'line');
-        gridLine.setAttribute('class', 'deck-detail-trend-grid-line');
-        gridLine.setAttribute('x1', '22'); gridLine.setAttribute('x2', width - 16);
-        gridLine.setAttribute('y1', y); gridLine.setAttribute('y2', y);
-        gridLine.setAttribute('stroke', '#e3e6ec');
-        gridLine.setAttribute('stroke-dasharray', '3 3');
+        const gridLine = createSvgElement('line', {
+            class: 'deck-detail-trend-grid-line',
+            x1: '22', x2: width - 16,
+            y1: y, y2: y,
+            stroke: '#e3e6ec',
+            'stroke-dasharray': '3 3'
+        });
         svg.appendChild(gridLine);
-        const text = document.createElementNS(svgNS, 'text');
-        text.setAttribute('class', 'deck-detail-trend-grid-label');
-        text.setAttribute('x', '2'); text.setAttribute('y', y + 3);
-        text.setAttribute('font-size', '10'); text.setAttribute('fill', '#667085');
+        const text = createSvgElement('text', {
+            class: 'deck-detail-trend-grid-label',
+            x: '2', y: y + 3,
+            'font-size': '10', fill: '#667085'
+        });
         setDetailText(text, score);
         svg.appendChild(text);
     });
-    const line = document.createElementNS(svgNS, 'path');
-    line.setAttribute('class', 'deck-detail-trend-line');
     let path = '';
     let previous = null;
     let inconsistent = 0;
@@ -1758,16 +1762,19 @@ function renderDetailStats(card) {
         previous = entry.score;
     });
     if (inconsistent) messages.push(inconsistent + ' 處分數紀錄不連續，走勢線已中斷。');
-    line.setAttribute('d', path.trim());
-    line.setAttribute('fill', 'none');
-    line.setAttribute('stroke', '#e3e6ec');
-    line.setAttribute('stroke-width', '2');
+    const line = createSvgElement('path', {
+        class: 'deck-detail-trend-line',
+        d: path.trim(),
+        fill: 'none',
+        stroke: '#e3e6ec',
+        'stroke-width': '2'
+    });
     svg.appendChild(line);
     entries.forEach(function (entry, index) {
         const x = coords[index].x;
         const y = coords[index].y;
-        const group = document.createElementNS(svgNS, 'g');
-        const title = document.createElementNS(svgNS, 'title');
+        const group = createSvgElement('g');
+        const title = createSvgElement('title');
         setDetailText(title, entry.row['日期'] + '　' + (entry.type === 'game' ?
             entry.score + '分　' + (entry.row['名次'] || '參賽') :
             (entry.type === 'event' ? '事件　' + entry.row['標題'] :
@@ -1775,68 +1782,63 @@ function renderDetailStats(card) {
         group.appendChild(title);
         if (entry.type === 'game') {
             if (entry.row['名次']) {
-                const resultClass = detailResultClass(entry.row['名次']);
-                const champion = resultClass === 'is-champion';
-                const marker = document.createElementNS(svgNS, 'path');
+                const champion = entry.row['名次'] === '\u51a0\u8ecd';
                 const scale = champion ? 0.75 : 0.95;
                 const centerX = 12;
                 const centerY = champion ? 12.5 : 10;
-                marker.setAttribute('class', (champion ? 'deck-detail-trend-trophy ' : 'deck-detail-trend-star ') +
-                    resultClass);
-                marker.setAttribute('d', champion
-                    ? 'M5 3h14v2h3v4c0 2.76-2.24 5-5 5h-.35A6.002 6.002 0 0 1 13 17.92V20h4v2H7v-2h4v-2.08A6.002 6.002 0 0 1 7.35 14H7c-2.76 0-5-2.24-5-5V5h3V3zm0 4H4v2c0 1.65 1.35 3 3 3V7H5zm14 0h-2v5c1.65 0 3-1.35 3-3V7h-1z'
-                    : 'M12 2c.6 4.8 3.2 7.4 8 8-4.8.6-7.4 3.2-8 8-.6-4.8-3.2-7.4-8-8 4.8-.6 7.4-3.2 8-8z');
-                marker.setAttribute('transform', 'translate(' + (x - centerX * scale) + ' ' +
-                    (y - centerY * scale) + ') scale(' + scale + ')');
+                const marker = createSvgElement('path', {
+                    class: (champion ? 'deck-detail-trend-trophy ' : 'deck-detail-trend-star ') +
+                        (champion ? 'is-champion' : 'is-placed'),
+                    d: champion
+                        ? 'M5 3h14v2h3v4c0 2.76-2.24 5-5 5h-.35A6.002 6.002 0 0 1 13 17.92V20h4v2H7v-2h4v-2.08A6.002 6.002 0 0 1 7.35 14H7c-2.76 0-5-2.24-5-5V5h3V3zm0 4H4v2c0 1.65 1.35 3 3 3V7H5zm14 0h-2v5c1.65 0 3-1.35 3-3V7h-1z'
+                        : 'M12 2c.6 4.8 3.2 7.4 8 8-4.8.6-7.4 3.2-8 8-.6-4.8-3.2-7.4-8-8 4.8-.6 7.4-3.2 8-8z',
+                    transform: 'translate(' + (x - centerX * scale) + ' ' +
+                        (y - centerY * scale) + ') scale(' + scale + ')'
+                });
                 group.appendChild(marker);
             } else {
-                const circle = document.createElementNS(svgNS, 'circle');
-                circle.setAttribute('cx', x);
-                circle.setAttribute('cy', y);
-                circle.setAttribute('r', '6');
-                circle.setAttribute('class', detailResultClass(entry.row['名次']));
+                const circle = createSvgElement('circle', {
+                    cx: x, cy: y, r: '6', class: 'is-participated'
+                });
                 group.appendChild(circle);
             }
         } else if (entry.type === 'event') {
-            const diamond = document.createElementNS(svgNS, 'polygon');
-            diamond.setAttribute('class', 'deck-detail-trend-event-point');
-            diamond.setAttribute('points', x + ',' + (y - 6) + ' ' + (x + 6) + ',' + y + ' ' +
-                x + ',' + (y + 6) + ' ' + (x - 6) + ',' + y);
+            const diamond = createSvgElement('polygon', {
+                class: 'deck-detail-trend-event-point',
+                points: x + ',' + (y - 6) + ' ' + (x + 6) + ',' + y + ' ' +
+                    x + ',' + (y + 6) + ' ' + (x - 6) + ',' + y
+            });
             group.appendChild(diamond);
         } else if (entry.type === 'initial') {
-            const pole = document.createElementNS(svgNS, 'line');
-            pole.setAttribute('x1', x); pole.setAttribute('x2', x);
-            pole.setAttribute('y1', y); pole.setAttribute('y2', y - 18);
-            pole.setAttribute('stroke', '#b36e00'); pole.setAttribute('stroke-width', '2');
-            const flag = document.createElementNS(svgNS, 'rect');
-            flag.setAttribute('class', 'deck-detail-trend-flag');
-            flag.setAttribute('x', x);
-            flag.setAttribute('y', y - 18);
-            flag.setAttribute('width', '10');
-            flag.setAttribute('height', '8');
-            flag.setAttribute('fill', '#b36e00');
+            const pole = createSvgElement('line', {
+                x1: x, x2: x, y1: y, y2: y - 18,
+                stroke: '#b36e00', 'stroke-width': '2'
+            });
+            const flag = createSvgElement('rect', {
+                class: 'deck-detail-trend-flag',
+                x: x, y: y - 18, width: '10', height: '8', fill: '#b36e00'
+            });
             group.append(pole, flag);
         } else {
             const color = entry.delta > 0 ? '#c62828' : (entry.delta < 0 ? '#2e7d32' : '#667085');
             if (entry.delta !== 0) {
-                const arrowLine = document.createElementNS(svgNS, 'line');
-                arrowLine.setAttribute('x1', x); arrowLine.setAttribute('x2', x);
-                arrowLine.setAttribute('y1', yForScore(entry.score - entry.delta)); arrowLine.setAttribute('y2', y);
-                arrowLine.setAttribute('stroke', color); arrowLine.setAttribute('stroke-width', '2');
-                const arrow = document.createElementNS(svgNS, 'polygon');
+                const arrowLine = createSvgElement('line', {
+                    x1: x, x2: x, y1: yForScore(entry.score - entry.delta), y2: y,
+                    stroke: color, 'stroke-width': '2'
+                });
                 const direction = entry.delta > 0 ? -1 : 1;
-                arrow.setAttribute('class', 'deck-detail-trend-arrow');
-                arrow.setAttribute('fill', color);
-                arrow.setAttribute('points', x + ',' + (y + direction * 7) + ' ' +
-                    (x - 4) + ',' + y + ' ' + (x + 4) + ',' + y);
+                const arrow = createSvgElement('polygon', {
+                    class: 'deck-detail-trend-arrow',
+                    fill: color,
+                    points: x + ',' + (y + direction * 7) + ' ' +
+                        (x - 4) + ',' + y + ' ' + (x + 4) + ',' + y
+                });
                 group.append(arrowLine, arrow);
             }
-            const label = document.createElementNS(svgNS, 'text');
-            label.setAttribute('x', x);
-            label.setAttribute('y', entry.delta < 0 ? y + 20 : y - 11);
-            label.setAttribute('text-anchor', 'middle');
-            label.setAttribute('font-size', '10');
-            label.setAttribute('fill', color);
+            const label = createSvgElement('text', {
+                x: x, y: entry.delta < 0 ? y + 20 : y - 11,
+                'text-anchor': 'middle', 'font-size': '10', fill: color
+            });
             setDetailText(label, entry.delta === 0 ? '±0' : (entry.delta > 0 ? '+' : '') + entry.delta);
             group.appendChild(label);
         }
@@ -1844,11 +1846,9 @@ function renderDetailStats(card) {
     });
     const labels = [[2, labelY, '舊'], [width - 16, labelY, '新']];
     labels.forEach(function (label) {
-        const text = document.createElementNS(svgNS, 'text');
-        text.setAttribute('x', label[0]);
-        text.setAttribute('y', label[1]);
-        text.setAttribute('font-size', '10');
-        text.setAttribute('fill', '#667085');
+        const text = createSvgElement('text', {
+            x: label[0], y: label[1], 'font-size': '10', fill: '#667085'
+        });
         setDetailText(text, label[2]);
         svg.appendChild(text);
     });
@@ -1968,7 +1968,9 @@ function renderDetailHistory(card) {
             const score = document.createElement('strong');
             setDetailText(score, entry.row['歷史分數'] === '' ? '—' : entry.row['歷史分數'] + '分');
             const rank = document.createElement('span');
-            rank.className = 'deck-detail-rank ' + detailResultClass(entry.row['名次']);
+            rank.className = 'deck-detail-rank' + (entry.row['名次']
+                ? (entry.row['名次'] === '\u51a0\u8ecd' ? ' is-champion' : ' is-placed')
+                : '');
             setDetailText(rank, entry.row['名次'] || '參賽');
             result.append(score, rank);
             item.appendChild(result);
@@ -2088,9 +2090,17 @@ function renderDetailVideos(card) {
     const isEmpty = errors.length === 0 && urls.length === 0;
     status.classList.toggle('deck-detail-videos-status-empty', isEmpty);
     if (isEmpty) {
-        status.innerHTML = '<svg class="deck-detail-videos-empty-icon" viewBox="0 0 24 24" ' +
-            'aria-hidden="true" focusable="false"><rect x="3" y="6" width="12" height="12" rx="2"/>' +
-            '<path d="M15 10l5-3v10l-5-3"/></svg><span>暫無相關影片。</span>';
+        const icon = createSvgElement('svg', {
+            class: 'deck-detail-videos-empty-icon', viewBox: '0 0 24 24',
+            'aria-hidden': 'true', focusable: 'false'
+        });
+        icon.append(
+            createSvgElement('rect', { x: '3', y: '6', width: '12', height: '12', rx: '2' }),
+            createSvgElement('path', { d: 'M15 10l5-3v10l-5-3' })
+        );
+        const message = document.createElement('span');
+        setDetailText(message, '暫無相關影片。');
+        status.replaceChildren(icon, message);
     } else {
         setDetailText(status, errors.length ? errors.join(' ') : '');
     }
