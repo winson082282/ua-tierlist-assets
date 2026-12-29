@@ -41,11 +41,11 @@
         assert(first && second, 'Fixture decks exist');
         const nativeFetchTextWithProgress = w.fetchTextWithProgress;
         w.fetchTextWithProgress = async function () {
-            return '分數,分數差額,系列ID,顏色,牌組ID,初彈發售日,最新彈發售日,最新彈發售日(含點卡),超連結,參賽次數,冠軍次數,上位次數,出場率,上位率,相關影片,相關影片資訊,牌組名稱\n' +
-                '10,,AOT,黃,AOT-Y02,,,,,2,1,1,10%,50%,,,測試牌組\n' +
-                '5,,AOT,綠,AOT-G02,,,,,2,0,1,10%,50%,,,  \n' +
-                ',,AOT,黃,INVALID,,,,,2,0,1,10%,50%,,,無效分數\n' +
-                '5,,AOT,黃,,,,,,2,0,1,10%,50%,,,無效ID\n';
+            return '分數,分數差額,系列ID,顏色,牌組ID,初彈發售日,最新彈發售日,最新彈發售日(含點卡),超連結,參賽次數,冠軍次數,上位次數,出場率,上位率,相關影片,牌組名稱\n' +
+                '10,,AOT,黃,AOT-Y02,,,,,2,1,1,10%,50%,"[{""url_id"":""LYliO-WeHdo"",""title"":""標題,測試"",""date"":""2026-03-04""}]",測試牌組\n' +
+                '5,,AOT,綠,AOT-G02,,,,,2,0,1,10%,50%,[],  \n' +
+                ',,AOT,黃,INVALID,,,,,2,0,1,10%,50%,[],無效分數\n' +
+                '5,,AOT,黃,,,,,,2,0,1,10%,50%,[],無效ID\n';
         };
         let fixtureCards;
         try {
@@ -58,6 +58,8 @@
             'Score sheet loads deck name separately from deck ID');
         assert(fixtureCards[1].id === 'AOT-G02' && fixtureCards[1].name === 'AOT-G02',
             'A blank deck name falls back to its ID during loading');
+        assert(JSON.parse(fixtureCards[0].videos)[0].title === '標題,測試',
+            'Score sheet loads JSON video data with CSV-escaped commas and quotes');
         assert(w.parseCSVObjects('a,b\r\n"one,\ntwo","x""y"\r\n', ['a', 'b'])[0].a === 'one,\ntwo',
             'CSV supports quoted commas and newlines');
         assert(w.parseCSVObjects('a,b\n1,0\n', ['a', 'b'])[0].b === '0', 'CSV preserves zero');
@@ -71,7 +73,6 @@
         let invalidDate = false;
         try { w.detailDateKey('2026/2/30'); } catch (error) { invalidDate = true; }
         assert(invalidDate, 'Invalid dates are rejected');
-        assert(!w.youtubeVideoId('https://youtube.com.example.org/watch?v=LYliO-WeHdo'), 'Reject spoofed YouTube host');
 
         const dialog = d.getElementById('deck-detail-dialog');
         const scrollTarget = Math.min(700, d.documentElement.scrollHeight - w.innerHeight);
@@ -125,7 +126,11 @@
             }) && d.getElementById('deck-detail-appearance').textContent.includes(first.statistics[3] || '—'),
             'Live statistics match the score sheet');
         assert(d.querySelectorAll('#deck-detail-videos a').length ===
-            (first.videos ? first.videos.split(';').filter(function (value) { return w.youtubeVideoId(value.trim()); }).length : 0),
+            (first.videos ? JSON.parse(first.videos).filter(function (video) {
+                return video && /^[A-Za-z0-9_-]{11}$/.test(video.url_id || video.url || '') &&
+                    (video.title == null || typeof video.title === 'string') &&
+                    (video.date == null || typeof video.date === 'string');
+            }).length : 0),
             'Live videos are displayed');
         const liveSummary = 'live AOT-Y02: score ' + first.score + ', stats ' + first.statistics.join(', ') +
             ', tournaments ' + liveDetails.length + ', events ' + liveEvents.length +
@@ -162,7 +167,10 @@
         first.name = '測試牌組';
         second.name = '另一個牌組';
         first.statistics = ['&#48;', '0', '0', '0.00%', '0.00%'];
-        first.videos = 'https://www.youtube.com/watch?v=LYliO-WeHdo;https://youtu.be/cBN94-GfAR4';
+        first.videos = JSON.stringify([
+            { url_id: 'LYliO-WeHdo', title: '標題 &amp; <b>測試</b>', date: '2026-03-04' },
+            { url: 'cBN94-GfAR4', title: '第二部', date: '2026/2/30' }
+        ]);
         d.querySelector('[data-deck-id="AOT-Y02"] img').click();
         assert(dialog.open && d.getElementById('deck-detail-title').textContent === '測試牌組', 'View click displays the deck name');
         await waitFor(function () { return d.getElementById('deck-detail-source-status').textContent.includes('載入失敗'); }, 'source failure');
@@ -324,34 +332,25 @@
             'Display entities decode once without creating markup');
         assert(d.getElementById('deck-detail-article').href === first.href, 'Article link stays available');
         const links = Array.from(d.querySelectorAll('#deck-detail-videos a'));
-        assert(links.length === 2 && links[0].href.includes('LYliO-WeHdo') &&
-            links[1].href.includes('cBN94-GfAR4') && links[0].target === '_blank', 'Videos retain order and open new tab');
-        first.videoMetadata = JSON.stringify([
-            { id: 'cBN94-GfAR4', title: '第二部', publishedAt: '2026/2/30' },
-            { id: 'LYliO-WeHdo', title: '標題 &amp; <b>測試</b>', publishedAt: '2026-03-04' }
-        ]);
-        w.renderDetailVideos(first);
-        const cardsWithInfo = Array.from(d.querySelectorAll('#deck-detail-videos a'));
-        assert(cardsWithInfo[0].querySelector('strong').textContent === '標題 & <b>測試</b>' &&
-            !cardsWithInfo[0].querySelector('b') && cardsWithInfo[0].querySelector('time').dateTime === '2026-03-04' &&
-            cardsWithInfo[1].querySelector('strong').textContent === '第二部' &&
+        assert(links.length === 2 && links[0].href === 'https://www.youtube.com/watch?v=LYliO-WeHdo' &&
+            links[1].href === 'https://www.youtube.com/watch?v=cBN94-GfAR4' &&
+            links[0].target === '_blank', 'Videos retain order and open new tab');
+        assert(links[0].querySelector('strong').textContent === '標題 & <b>測試</b>' &&
+            !links[0].querySelector('b') && links[0].querySelector('time').dateTime === '2026-03-04' &&
+            links[1].querySelector('strong').textContent === '第二部' &&
             d.getElementById('deck-detail-videos-status').textContent.includes('發布日期無效'),
-            'Metadata matches IDs, safely decodes titles and reports invalid dates');
-        first.videoMetadata = JSON.stringify([
-            { id: 'LYliO-WeHdo', title: '甲', publishedAt: '' },
-            { id: 'LYliO-WeHdo', title: '乙', publishedAt: '' }
-        ]);
+            'Video data safely decodes titles and reports invalid dates');
+        const validVideos = first.videos;
+        first.videos = '{bad';
         w.renderDetailVideos(first);
-        assert(d.querySelectorAll('#deck-detail-videos a').length === 2 &&
-            d.querySelector('#deck-detail-videos strong').textContent.includes('未提供') &&
-            d.getElementById('deck-detail-videos-status').textContent.includes('內容不一致'),
-            'Conflicting video metadata is reported while links remain available');
-        first.videoMetadata = '{bad';
-        w.renderDetailVideos(first);
-        assert(d.querySelectorAll('#deck-detail-videos a').length === 2 &&
+        assert(d.querySelectorAll('#deck-detail-videos a').length === 0 &&
             d.getElementById('deck-detail-videos-status').textContent.includes('JSON 格式無效'),
-            'Malformed video metadata is reported without hiding videos');
-        first.videoMetadata = undefined;
+            'Malformed video JSON is reported');
+        first.videos = '{}';
+        w.renderDetailVideos(first);
+        assert(d.getElementById('deck-detail-videos-status').textContent.includes('必須是 JSON 陣列'),
+            'Non-array video JSON is reported');
+        first.videos = validVideos;
 
         const oldAppearance = w.eval('appearanceStatistics');
         const rateCards = [
@@ -571,7 +570,7 @@
         w.renderDetailHistory(first);
 
         first.href = 'javascript:alert(1)';
-        first.videos += ';https://example.com/not-youtube';
+        first.videos = JSON.stringify(JSON.parse(first.videos).concat([{ url_id: 'https://example.com/not-youtube' }]));
         w.openDeckDetail(first);
         assert(!d.getElementById('deck-detail-article').hidden &&
             !d.getElementById('deck-detail-article').hasAttribute('href') &&
@@ -646,7 +645,9 @@
         assert(headerTints.size === 5, 'All five deck colors have distinct header backgrounds');
         assert(!headerTints.has(fallbackBackground), 'Fallback background differs from the five deck colors');
         colorProbe.remove();
-        const layoutCard = Object.assign({}, first, { videos: first.videos + ';https://youtu.be/LYliO-WeHdo' });
+        const layoutCard = Object.assign({}, first, { videos: JSON.stringify(JSON.parse(first.videos).concat([
+            { url_id: 'LYliO-WeHdo' }
+        ])) });
         w.openDeckDetail(layoutCard);
 
         const container = d.querySelector('.tier-list-container');
@@ -726,7 +727,7 @@
             !d.getElementById('deck-detail-history').textContent.includes('測試賽'), 'Switch deck filters cached history');
         assert(d.querySelector('[data-detail-filter="all"]').getAttribute('aria-pressed') === 'true',
             'Opening another deck resets the timeline filter');
-        const emptyCard = Object.assign({}, second, { id: 'TEST-NO-DATA', series: 'TEST', videos: '', href: '' });
+        const emptyCard = Object.assign({}, second, { id: 'TEST-NO-DATA', series: 'TEST', videos: '[]', href: '' });
         w.openDeckDetail(emptyCard);
         const emptyVideosStatus = d.getElementById('deck-detail-videos-status');
         assert(!d.getElementById('deck-detail-history-empty').hidden &&

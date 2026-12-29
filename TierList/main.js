@@ -611,7 +611,7 @@ async function loadSeriesFilterOptions() {
 async function loadCardsFromSheet() {
     const csvText = await fetchTextWithProgress(SHEET_CSV_URL, 'sheet-csv');
     setLoadingText('卡片資料成功載入，正在解析...');
-    const rows = parseCSVObjects(csvText, ['分數', '分數差額', '系列ID', '顏色', '牌組ID', '牌組名稱', '初彈發售日', '最新彈發售日', '最新彈發售日(含點卡)', '超連結', '參賽次數', '冠軍次數', '上位次數', '出場率', '上位率', '相關影片'], ['相關影片資訊']);
+    const rows = parseCSVObjects(csvText, ['分數', '分數差額', '系列ID', '顏色', '牌組ID', '牌組名稱', '初彈發售日', '最新彈發售日', '最新彈發售日(含點卡)', '超連結', '參賽次數', '冠軍次數', '上位次數', '出場率', '上位率', '相關影片']);
     const cards = [];
     const imgurl = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/DeckIcon/webp-150/';
 
@@ -631,7 +631,6 @@ async function loadCardsFromSheet() {
             href: fields['超連結'] || null,
             statistics: [fields['參賽次數'], fields['冠軍次數'], fields['上位次數'], fields['出場率'], fields['上位率']],
             videos: fields['相關影片'],
-            videoMetadata: fields['相關影片資訊'],
             firstReleaseDate: fields['初彈發售日'],
             latestReleaseDate: fields['最新彈發售日'],
             latestReleaseDateWithPR: fields['最新彈發售日(含點卡)']
@@ -801,20 +800,6 @@ function safeHttpUrl(value) {
     } catch (error) {
         return null;
     }
-}
-
-function youtubeVideoId(value) {
-    const safeUrl = safeHttpUrl(value);
-    if (!safeUrl) return null;
-    const url = new URL(safeUrl);
-    let id = null;
-    if (url.hostname === 'youtu.be') {
-        id = url.pathname.slice(1);
-    } else if (['www.youtube.com', 'youtube.com', 'm.youtube.com'].includes(url.hostname)) {
-        if (url.pathname === '/watch') id = url.searchParams.get('v');
-        else if (/^\/(?:shorts|embed)\//.test(url.pathname)) id = url.pathname.split('/')[2];
-    }
-    return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
 }
 
 function loadDetailSource(key) {
@@ -1434,86 +1419,59 @@ function requestDetailSource(key) {
     });
 }
 
-function parseVideoMetadata(raw) {
-    const videos = new Map();
-    const conflicts = new Set();
-    const errors = [];
-    if (raw == null || raw === '') return { videos: videos, errors: errors };
-    let rows;
-    try {
-        rows = JSON.parse(raw);
-    } catch (error) {
-        if (!(error instanceof SyntaxError)) throw error;
-        errors.push('影片資訊 JSON 格式無效。');
-        return { videos: videos, errors: errors };
-    }
-    if (!Array.isArray(rows)) {
-        errors.push('影片資訊必須是 JSON 陣列。');
-        return { videos: videos, errors: errors };
-    }
-    rows.forEach(function (row, index) {
-        if (!row || typeof row !== 'object' || Array.isArray(row) ||
-            typeof row.id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(row.id)) {
-            errors.push('第 ' + (index + 1) + ' 筆影片資訊的 ID 無效。');
-            return;
-        }
-        if ((row.title != null && typeof row.title !== 'string') ||
-            (row.publishedAt != null && typeof row.publishedAt !== 'string')) {
-            errors.push('第 ' + (index + 1) + ' 筆影片標題或日期格式無效。');
-            return;
-        }
-        const info = { title: row.title || '', publishedAt: row.publishedAt || '' };
-        const previous = videos.get(row.id);
-        if (conflicts.has(row.id)) return;
-        if (previous && (previous.title !== info.title || previous.publishedAt !== info.publishedAt)) {
-            videos.delete(row.id);
-            conflicts.add(row.id);
-            errors.push('影片 ' + row.id + ' 的資訊重複且內容不一致。');
-        } else {
-            videos.set(row.id, info);
-        }
-    });
-    return { videos: videos, errors: errors };
-}
-
 function renderDetailVideos(card) {
     const container = document.getElementById('deck-detail-videos');
     const status = document.getElementById('deck-detail-videos-status');
     container.replaceChildren();
-    const urls = (card.videos || '').split(';').map(function (value) { return value.trim(); }).filter(Boolean);
-    const metadata = parseVideoMetadata(card.videoMetadata);
-    const errors = metadata.errors.slice();
+    const errors = [];
+    let videos = [];
+    if (card.videos) {
+        try {
+            videos = JSON.parse(card.videos);
+            if (!Array.isArray(videos)) {
+                errors.push('影片資訊必須是 JSON 陣列。');
+                videos = [];
+            }
+        } catch (error) {
+            if (!(error instanceof SyntaxError)) throw error;
+            errors.push('影片資訊 JSON 格式無效。');
+        }
+    }
     let invalid = 0;
-    urls.forEach(function (value) {
-        const id = youtubeVideoId(value);
-        if (!id) {
+    videos.forEach(function (info) {
+        const id = info && (info.url_id || info.url);
+        if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(id)) {
             invalid++;
-            console.error('相關影片網址無效：', value);
+            console.error('相關影片 ID 無效：', info);
+            return;
+        }
+        if ((info.title != null && typeof info.title !== 'string') ||
+            (info.date != null && typeof info.date !== 'string')) {
+            errors.push('影片 ' + id + ' 的標題或日期格式無效。');
             return;
         }
         const link = document.createElement('a');
-        link.href = safeHttpUrl(value);
+        link.href = 'https://www.youtube.com/watch?v=' + id;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        const info = metadata.videos.get(id);
-        link.setAttribute('aria-label', decodeDisplayText('在 YouTube 開啟影片 ' + (info && info.title || id)));
+        link.setAttribute('aria-label', decodeDisplayText('在 YouTube 開啟影片 ' + (info.title || id)));
         const img = document.createElement('img');
         img.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
         img.alt = decodeDisplayText('YouTube 影片縮圖');
         img.loading = 'lazy';
         const title = document.createElement('strong');
-        setDetailText(title, info && info.title || '影片標題未提供');
+        setDetailText(title, info.title || '影片標題未提供');
         const date = document.createElement('time');
-        if (info && info.publishedAt) {
+        if (info.date) {
             let key;
             try {
-                key = String(detailDateKey(info.publishedAt));
+                key = String(detailDateKey(info.date));
             } catch (error) {
                 errors.push('影片 ' + id + ' 的發布日期無效。');
             }
             if (key) {
                 date.dateTime = key.slice(0, 4) + '-' + key.slice(4, 6) + '-' + key.slice(6, 8);
-                setDetailText(date, info.publishedAt);
+                setDetailText(date, info.date);
             } else {
                 setDetailText(date, '發布日期無效');
             }
@@ -1523,8 +1481,8 @@ function renderDetailVideos(card) {
         link.append(img, title, date);
         container.appendChild(link);
     });
-    if (invalid) errors.unshift('有 ' + invalid + ' 筆影片網址無效，無法顯示。');
-    const isEmpty = errors.length === 0 && urls.length === 0;
+    if (invalid) errors.unshift('有 ' + invalid + ' 筆影片 ID 無效，無法顯示。');
+    const isEmpty = errors.length === 0 && videos.length === 0;
     status.classList.toggle('deck-detail-videos-status-empty', isEmpty);
     if (isEmpty) {
         const icon = createSvgElement('svg', {
