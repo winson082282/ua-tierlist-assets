@@ -79,6 +79,16 @@
         const scrollPositionBeforeDialog = w.scrollY;
         const contentTopBeforeDialog = d.querySelector('.tier-list-container').getBoundingClientRect().top;
         w.openDeckDetail(first);
+        const detailScore = d.querySelector('.deck-detail-score');
+        const tierLabel = d.querySelector('.tier-row.rank-' + first.score + ' .tier-label');
+        assert(w.getScoreColorClass(first.score) === 'rank-' + first.score &&
+            w.getScoreColorClass('5') === 'rank-5' && w.getScoreColorClass(11) === '',
+            'Score color helper maps valid ranks and rejects unsupported ranks');
+        assert(tierLabel && detailScore.classList.contains('tier-label') &&
+            dialog.classList.contains('rank-' + first.score) &&
+            w.getComputedStyle(detailScore).backgroundImage === w.getComputedStyle(tierLabel).backgroundImage &&
+            w.getComputedStyle(detailScore).color === w.getComputedStyle(tierLabel).color,
+            'Deck detail score uses the same background and text colors as its tier label');
         assert(scrollPositionBeforeDialog > 0 && w.scrollY === 0 &&
             Math.abs(d.querySelector('.tier-list-container').getBoundingClientRect().top - contentTopBeforeDialog) < 1,
             'Opening deck detail locks the page in place without moving its content');
@@ -622,7 +632,6 @@
                 fallbackBackground = background.join(',');
             }
             [header.querySelector('h2'), header.querySelector('p'), header.querySelector('a'),
-                header.querySelector('strong'), header.querySelector('.deck-detail-score span'),
                 header.querySelector('button')].forEach(function (element) {
                 const foreground = rgba(w.getComputedStyle(element).color);
                 const text = foreground.slice(0, 3).map(function (channel, i) {

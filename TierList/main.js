@@ -15,6 +15,11 @@ const colorMap = {
     '黃': 'ua-yellow'
 };
 
+function getScoreColorClass(score) {
+    const rank = Number(score);
+    return Number.isInteger(rank) && rank >= 0 && rank <= 10 ? 'rank-' + rank : '';
+}
+
 // 顏色排序順序（分數段內排序用）
 const colorOrder = {
     '黃': 0,
@@ -1541,6 +1546,9 @@ function renderDetailVideos(card) {
 function openDeckDetail(card) {
     const dialog = document.getElementById('deck-detail-dialog');
     activeDetailCard = card;
+    for (let rank = 0; rank <= 10; rank++) dialog.classList.remove(getScoreColorClass(rank));
+    const scoreColorClass = getScoreColorClass(card.score);
+    if (scoreColorClass) dialog.classList.add(scoreColorClass);
     const colorClass = colorMap[card.color] || '';
     dialog.dataset.deckColor = colorClass;
     const image = document.getElementById('deck-detail-image');
@@ -1646,7 +1654,7 @@ function renderCards(cards) {
     let html = '';
 
     scores.forEach((score, scoreIndex) => {
-        html += `<div class="tier-row rank-${score}" data-score="${score}">`;
+        html += `<div class="tier-row ${getScoreColorClass(score)}" data-score="${score}">`;
         html += `  <div class="tier-label"><span>${score}分</span>`;
         html += `    <div class="tier-row-actions" data-html2canvas-ignore="true">`;
         html += `      <button type="button" class="tier-select-all" data-score="${score}">全選</button>`;

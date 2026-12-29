@@ -1006,8 +1006,8 @@ html.deck-detail-open body {
 
 .deck-detail-header img {
     box-sizing: border-box;
-    width: 68px;
-    height: 68px;
+    width: 80px;
+    height: 80px;
     border: 2px solid var(--panel-border);
     object-fit: cover;
     border-radius: 8px;
@@ -1050,6 +1050,12 @@ html.deck-detail-open body {
 }
 
 .deck-detail-score {
+    box-sizing: border-box;
+    flex: none;
+    flex-direction: column;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
     text-align: center;
     white-space: nowrap;
 }

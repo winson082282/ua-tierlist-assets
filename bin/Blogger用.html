@@ -293,7 +293,7 @@
         <h2 id="deck-detail-title"></h2>
         <a id="deck-detail-article" target="_blank" rel="noopener noreferrer" hidden>查看構築文章 ↗</a>
       </div>
-      <div class="deck-detail-score"><strong id="deck-detail-score"></strong><span>目前分數</span></div>
+      <div class="deck-detail-score tier-label"><strong id="deck-detail-score"></strong><span>目前分數</span></div>
       <button type="button" id="deck-detail-close" aria-label="關閉牌組明細">×</button>
     </header>
     <div class="deck-detail-body" role="region" aria-label="牌組明細內容，可上下捲動" tabindex="0">
@@ -582,6 +582,11 @@ const colorMap = {
     '綠': 'ua-green',
     '黃': 'ua-yellow'
 };
+
+function getScoreColorClass(score) {
+    const rank = Number(score);
+    return Number.isInteger(rank) && rank >= 0 && rank <= 10 ? 'rank-' + rank : '';
+}
 
 // 顏色排序順序（分數段內排序用）
 const colorOrder = {
@@ -2109,6 +2114,9 @@ function renderDetailVideos(card) {
 function openDeckDetail(card) {
     const dialog = document.getElementById('deck-detail-dialog');
     activeDetailCard = card;
+    for (let rank = 0; rank <= 10; rank++) dialog.classList.remove(getScoreColorClass(rank));
+    const scoreColorClass = getScoreColorClass(card.score);
+    if (scoreColorClass) dialog.classList.add(scoreColorClass);
     const colorClass = colorMap[card.color] || '';
     dialog.dataset.deckColor = colorClass;
     const image = document.getElementById('deck-detail-image');
@@ -2214,7 +2222,7 @@ function renderCards(cards) {
     let html = '';
 
     scores.forEach((score, scoreIndex) => {
-        html += `<div class="tier-row rank-${score}" data-score="${score}">`;
+        html += `<div class="tier-row ${getScoreColorClass(score)}" data-score="${score}">`;
         html += `  <div class="tier-label"><span>${score}分</span>`;
         html += `    <div class="tier-row-actions" data-html2canvas-ignore="true">`;
         html += `      <button type="button" class="tier-select-all" data-score="${score}">全選</button>`;
@@ -4816,8 +4824,8 @@ html.deck-detail-open body {
 
 .deck-detail-header img {
     box-sizing: border-box;
-    width: 68px;
-    height: 68px;
+    width: 80px;
+    height: 80px;
     border: 2px solid var(--panel-border);
     object-fit: cover;
     border-radius: 8px;
@@ -4859,11 +4867,13 @@ html.deck-detail-open body {
     display: none;
 }
 
-.deck-detail-dialog[data-deck-color="ua-yellow"] .deck-detail-color-tag {
-    color: #1c2230;
-}
-
 .deck-detail-score {
+    box-sizing: border-box;
+    flex: none;
+    flex-direction: column;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
     text-align: center;
     white-space: nowrap;
 }
