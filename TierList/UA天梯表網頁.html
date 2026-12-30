@@ -297,20 +297,36 @@
       <button type="button" id="deck-detail-close" aria-label="關閉牌組明細">×</button>
     </header>
     <div class="deck-detail-body" role="region" aria-label="牌組明細內容，可上下捲動" tabindex="0">
-      <section class="deck-detail-stats" aria-label="牌組數據" id="deck-detail-stats">
-        <div class="deck-detail-temperature">
-          <div class="deck-detail-ring" id="deck-detail-ring">
-            <div>
-              <span class="deck-detail-ring-icon" id="deck-detail-ring-icon" aria-hidden="true"></span>
-              <strong id="deck-detail-placement-rate"></strong>
-              <span>上位率</span>
+      <div class="deck-detail-overview">
+        <section class="deck-detail-performance deck-detail-panel" aria-labelledby="deck-detail-performance-title">
+          <h3 id="deck-detail-performance-title">上位表現</h3>
+          <div class="deck-detail-performance-content">
+            <div class="deck-detail-temperature">
+              <div class="deck-detail-ring" id="deck-detail-ring">
+                <div>
+                  <span class="deck-detail-ring-icon" id="deck-detail-ring-icon" aria-hidden="true"></span>
+                  <strong id="deck-detail-placement-rate"></strong>
+                  <span>上位率</span>
+                </div>
+              </div>
+              <span class="deck-detail-temperature-tag" id="deck-detail-temperature-tag"></span>
+            </div>
+            <div class="deck-detail-performance-counts">
+              <div><strong id="deck-detail-participations"></strong><span>參賽</span></div>
+              <div><strong id="deck-detail-champions"></strong><span>冠軍</span></div>
+              <div><strong id="deck-detail-placements"></strong><span>上位</span></div>
             </div>
           </div>
-          <span class="deck-detail-temperature-tag" id="deck-detail-temperature-tag"></span>
-        </div>
-        <section class="deck-detail-appearance" aria-label="出場率" id="deck-detail-appearance" aria-live="polite"></section>
-      </section>
-      <div class="deck-detail-stats-content">
+          <p id="deck-detail-stats-summary" class="deck-detail-stats-summary" aria-live="polite"></p>
+        </section>
+        <section class="deck-detail-appearance-panel deck-detail-panel" aria-labelledby="deck-detail-appearance-title">
+          <h3 id="deck-detail-appearance-title">出場率</h3>
+          <div class="deck-detail-appearance" id="deck-detail-appearance" aria-live="polite"></div>
+        </section>
+      </div>
+      <section class="deck-detail-trend deck-detail-panel" aria-labelledby="deck-detail-trend-title">
+        <h3 id="deck-detail-trend-title">分數走勢</h3>
+        <div class="deck-detail-stats-content">
           <div id="deck-detail-chart" class="deck-detail-chart" aria-label="歷史分數走勢，可左右捲動" aria-live="polite" tabindex="0"></div>
           <div class="deck-detail-legend" aria-label="分數走勢圖例">
             <span><span class="deck-detail-legend-champion-icon" aria-hidden="true">🏆︎</span>冠軍</span>
@@ -321,8 +337,8 @@
             <span class="deck-detail-trend-down">▼分數下降</span>
             <span class="deck-detail-trend-initial">⚑初始評分</span>
           </div>
-          <p id="deck-detail-stats-summary" class="deck-detail-stats-summary"></p>
         </div>
+      </section>
       <section class="deck-detail-section" aria-labelledby="deck-detail-history-title">
         <h3 id="deck-detail-history-title">參賽與事件紀錄</h3>
         <div id="deck-detail-source-status" aria-live="polite"></div>

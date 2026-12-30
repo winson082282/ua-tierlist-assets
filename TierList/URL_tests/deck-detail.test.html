@@ -188,10 +188,18 @@
                 return w.detailDateKey(row.querySelector('time').textContent) === 20260620;
             }).length, 'Live same-day tournament records are retained');
         assert(d.getElementById('deck-detail-placement-rate').textContent === (first.statistics[4] || '—') &&
-            first.statistics.slice(0, 3).every(function (value) {
-                return d.getElementById('deck-detail-stats-summary').textContent.includes(value || '—');
-            }) && d.getElementById('deck-detail-appearance').textContent.includes(first.statistics[3] || '—'),
+            d.getElementById('deck-detail-participations').textContent === (first.statistics[0] || '—') &&
+            d.getElementById('deck-detail-champions').textContent === (first.statistics[1] || '—') &&
+            d.getElementById('deck-detail-placements').textContent === (first.statistics[2] || '—') &&
+            d.getElementById('deck-detail-appearance').textContent.includes(first.statistics[3] || '—'),
             'Live statistics match the score sheet');
+        assert(Array.from(d.querySelector('.deck-detail-body').children).map(function (element) {
+                return element.className;
+            }).join('|') ===
+            'deck-detail-overview|deck-detail-trend deck-detail-panel|deck-detail-section|deck-detail-section' &&
+            d.querySelector('.deck-detail-overview').children[0].classList.contains('deck-detail-performance') &&
+            d.querySelector('.deck-detail-overview').children[1].classList.contains('deck-detail-appearance-panel'),
+            'Detail sections follow performance, appearance, trend, history and videos order');
         assert(d.querySelectorAll('#deck-detail-videos a').length ===
             (first.videos ? JSON.parse(first.videos).filter(function (video) {
                 return video && /^[A-Za-z0-9_-]{11}$/.test(video.url_id || video.url || '') &&
@@ -247,13 +255,13 @@
         const rows = Array.from(d.querySelectorAll('#deck-detail-history li'));
         assert(rows[0].textContent.includes('系列事件') && rows[1].textContent.includes('分數異動'),
             'Dates descend and same-day event precedes tournament');
-        assert(rows[1].textContent.includes('新分 0'), 'Event zero score is visible');
+        assert(rows[1].textContent.includes('分數：0'), 'Event zero score is visible');
         assert(rows[2].textContent.includes('測試賽') && rows[3].textContent.includes('測試賽'),
             'Identical tournament entries remain separate');
         assert(!d.getElementById('deck-detail-history').textContent.includes('無關事件'), 'Unrelated series excluded');
         assert(d.getElementById('deck-detail-placement-rate').textContent === '0.00%' &&
-            d.getElementById('deck-detail-stats-summary').textContent.includes('參賽 0') &&
-            d.getElementById('deck-detail-stats').textContent.includes('0.00%'),
+            d.getElementById('deck-detail-participations').textContent === '0' &&
+            d.querySelector('.deck-detail-performance').textContent.includes('0.00%'),
             'Stats decode entities and preserve zero and formatted percentages');
         assert(d.getElementById('deck-detail-ring').classList.contains('is-low-sample') &&
             d.getElementById('deck-detail-temperature-tag').textContent === '樣本少',
@@ -460,17 +468,15 @@
         w.renderDetailAppearance(rateCards[2]);
         assert(d.querySelector('.deck-detail-appearance-fill').style.width === '50%' &&
             d.querySelector('.deck-detail-appearance-mean').style.left === '62.5%' &&
-            d.querySelector('.deck-detail-appearance-ranking').textContent === '第 3 名（前 75%）' &&
-            d.querySelector('.deck-detail-appearance-population').textContent === '共 4 副牌組',
+            d.querySelector('.deck-detail-appearance-ranking').textContent === '第 3 名（前 75%），共 4 副',
             'Appearance bar uses maximum, mean and valid population');
         const appearance = d.getElementById('deck-detail-appearance');
         assert(Array.from(appearance.children).map(function (element) { return element.className; }).join('|') ===
-            'deck-detail-appearance-heading|deck-detail-appearance-value|deck-detail-appearance-tag|deck-detail-appearance-description|' +
-            'deck-detail-appearance-scale-upper|deck-detail-appearance-bar|deck-detail-appearance-scale-lower|' +
-            'deck-detail-series-colors|deck-detail-appearance-ranking|deck-detail-appearance-population|' &&
+            'deck-detail-appearance-summary|deck-detail-appearance-bar|deck-detail-appearance-scale|deck-detail-series-colors' &&
             d.querySelector('.deck-detail-appearance-value').textContent === '2%' &&
-            d.querySelector('.deck-detail-appearance-description').textContent === '全體牌組中的出場比例',
-            'Appearance shows its value, description and ranking in the requested order');
+            !d.querySelector('.deck-detail-appearance-description') &&
+            !d.querySelector('.deck-detail-appearance-scale-upper'),
+            'Appearance shows its summary, bar, scale and series colors in the requested order');
         const colorSegments = Array.from(d.querySelectorAll('.deck-detail-series-colors-segment'));
         const colorLegend = d.querySelector('.deck-detail-series-colors-legend').textContent;
         assert(colorSegments.length === 3 &&
@@ -485,24 +491,15 @@
             [rateCards[3], rateCards[0]].forEach(function (card) {
                 w.renderDetailAppearance(card);
                 const bar = d.querySelector('.deck-detail-appearance-bar').getBoundingClientRect();
-                const current = d.querySelector('.deck-detail-appearance-scale-row.is-current span').getBoundingClientRect();
-                const average = d.querySelector('.deck-detail-appearance-scale-row.is-mean span').getBoundingClientRect();
                 const meanMarker = d.querySelector('.deck-detail-appearance-mean').getBoundingClientRect();
-                const start = d.querySelector('.deck-detail-appearance-scale-lower > span').getBoundingClientRect();
-                const isZero = card.id === 'D';
-                assert(current.bottom <= bar.top + 1 && Math.abs(average.top - start.top) < 1 &&
-                    d.querySelector('.deck-detail-appearance-scale-row.is-mean').textContent === '2.50%(平均)',
-                    'Current rate is above the bar and average shares the endpoints row at ' + width + 'px');
-                assert(Math.abs((isZero ? current.left : current.right) - (isZero ? bar.left : bar.right)) < 1 &&
-                    Math.abs((meanMarker.left + meanMarker.width / 2) - (bar.left + bar.width * 0.625)) < 1 &&
-                    Math.abs((average.left + average.width * 0.625) - (bar.left + bar.width * 0.625)) < 1,
-                    'Zero, maximum and average labels align with the correct bar positions at ' + width + 'px');
-                assert(average.left >= bar.left - 1 && average.right <= bar.right + 1,
-                    'Average label remains inside the bar width at ' + width + 'px');
-                assert(!d.querySelector('.deck-detail-appearance-current') && meanMarker.width > 0 &&
-                    Array.from(d.querySelectorAll('.deck-detail-appearance-scale-lower span')).every(function (label) {
-                        return ['none', 'normal'].includes(w.getComputedStyle(label, '::before').content);
-                    }), 'Only the average has a visible marker at ' + width + 'px');
+                const scale = d.querySelector('.deck-detail-appearance-scale');
+                assert(scale.textContent === '直線是平均 2.50%滿格是最高 4.00%' &&
+                    scale.children.length === 2 &&
+                    !d.querySelector('.deck-detail-appearance-scale-row.is-current'),
+                    'Scale removes the zero and current labels while retaining average and maximum text at ' + width + 'px');
+                assert(Math.abs((meanMarker.left + meanMarker.width / 2) -
+                    (bar.left + bar.width * 0.625)) < 1 && meanMarker.width > 0,
+                    'Average marker remains aligned with the bar at ' + width + 'px');
                 const legend = d.querySelector('.deck-detail-series-colors-legend');
                 assert(legend.scrollWidth <= legend.clientWidth + 1,
                     'Series color legend wraps within the detail width at ' + width + 'px');
@@ -514,12 +511,8 @@
         w.renderDetailAppearance(rateCards[3]);
         assert(d.querySelector('.deck-detail-appearance-fill').style.width === '0%' &&
             d.querySelector('.deck-detail-appearance-mean').style.left === '0%' &&
-            Math.abs(d.querySelector('.deck-detail-appearance-scale-row.is-mean span').getBoundingClientRect().left -
-                d.querySelector('.deck-detail-appearance-bar').getBoundingClientRect().left) < 1 &&
-            Math.abs(d.querySelector('.deck-detail-appearance-scale-row.is-current span').getBoundingClientRect().left -
-                d.querySelector('.deck-detail-appearance-bar').getBoundingClientRect().left) < 1 &&
-            Math.abs(d.querySelector('.deck-detail-appearance-scale-row.is-mean span').getBoundingClientRect().top -
-                d.querySelector('.deck-detail-appearance-scale-lower > span').getBoundingClientRect().top) < 1,
+            d.querySelector('.deck-detail-appearance-scale').textContent ===
+                '直線是平均 0.00%滿格是最高 0.00%',
             'All-zero appearance rates do not divide by zero');
         w.renderDetailAppearance(Object.assign({}, rateCards[3], { series: 'ZERO' }));
         assert(d.querySelector('.deck-detail-series-colors-bar').classList.contains('is-empty') &&
@@ -579,7 +572,7 @@
         const descriptions = Array.from(trendSvg.querySelectorAll('g > title')).map(function (title) { return title.textContent; });
         assert(trendSvg.querySelectorAll('.deck-detail-trend-flag').length === 1 &&
             initialFlag.tagName.toLowerCase() === 'rect' && initialFlag.getAttribute('width') === '10' &&
-            initialFlag.getAttribute('height') === '10' &&
+            initialFlag.getAttribute('height') === '8' &&
             trendSvg.querySelectorAll('.deck-detail-trend-arrow').length === 2 &&
             trendSvg.textContent.includes('±0') && trendSvg.querySelectorAll('circle').length === 2 &&
             trendSvg.querySelectorAll('.deck-detail-trend-trophy').length === 1 &&
@@ -730,7 +723,7 @@
             const style = w.getComputedStyle(header);
             assert(dialog.dataset.deckColor === entry[1], 'Header follows deck color ' + entry[0]);
             const detailImage = d.getElementById('deck-detail-image');
-            const colorCard = d.querySelector('.deck-card.' + entry[1]);
+            const colorCard = entry[1] ? d.querySelector('.deck-card.' + entry[1]) : null;
             assert(detailImage.className === entry[1] &&
                 w.getComputedStyle(detailImage).borderTopWidth === '2px' &&
                 (!entry[1] || w.getComputedStyle(detailImage).borderTopColor ===
@@ -758,7 +751,7 @@
             } else {
                 fallbackBackground = background.join(',');
             }
-            [header.querySelector('h2'), header.querySelector('p'), header.querySelector('a'),
+            [header.querySelector('h2'), header.querySelector('#deck-detail-subtitle'), header.querySelector('a'),
                 header.querySelector('button')].forEach(function (element) {
                 const foreground = rgba(w.getComputedStyle(element).color);
                 const text = foreground.slice(0, 3).map(function (channel, i) {
@@ -812,23 +805,30 @@
                         statistics: [values[0], '0', '0', '0%', values[1]]
                     });
                     w.renderDetailStats(card);
-                    const stats = d.getElementById('deck-detail-stats').getBoundingClientRect();
+                    const overview = d.querySelector('.deck-detail-overview').getBoundingClientRect();
+                    const performance = d.querySelector('.deck-detail-performance').getBoundingClientRect();
                     const ring = d.getElementById('deck-detail-ring').getBoundingClientRect();
                     const tag = d.getElementById('deck-detail-temperature-tag').getBoundingClientRect();
-                    const content = d.querySelector('.deck-detail-stats-content').getBoundingClientRect();
-                    assert(tag.top >= ring.bottom && tag.left >= stats.left && tag.right <= content.left &&
-                        ring.right <= content.left && content.right <= stats.right,
-                        'Temperature ring and label fit beside stats at ' + width + 'px, Blogger=' + blogger);
+                    const appearance = d.querySelector('.deck-detail-appearance-panel').getBoundingClientRect();
+                    assert(tag.top >= ring.bottom && tag.left >= performance.left &&
+                        tag.right <= performance.right && ring.left >= performance.left &&
+                        ring.right <= performance.right &&
+                        (width > 560
+                            ? Math.abs(performance.top - appearance.top) < 1 &&
+                                Math.abs(appearance.left - performance.right) < 1
+                            : appearance.top >= performance.bottom - 1) &&
+                        performance.right <= overview.right && appearance.right <= overview.right,
+                        'Performance and appearance align responsively at ' + width + 'px, Blogger=' + blogger);
                 });
                 w.renderDetailStats(layoutCard);
                 const headerTop = header.getBoundingClientRect().top;
-                const statsTop = d.getElementById('deck-detail-stats').getBoundingClientRect().top;
+                const overviewTop = d.querySelector('.deck-detail-overview').getBoundingClientRect().top;
                 assert(Math.abs(detailBody.getBoundingClientRect().top - header.getBoundingClientRect().bottom) < 2,
                     'Detail scrollbar starts below header at ' + width + 'px, Blogger=' + blogger);
                 detailBody.scrollTop = 200;
                 assert(detailBody.scrollTop > 0 && dialog.scrollTop === 0 &&
                     Math.abs(header.getBoundingClientRect().top - headerTop) < 2 &&
-                    d.getElementById('deck-detail-stats').getBoundingClientRect().top < statsTop,
+                    d.querySelector('.deck-detail-overview').getBoundingClientRect().top < overviewTop,
                     'Header stays fixed while detail content scrolls at ' + width + 'px, Blogger=' + blogger);
                 detailBody.scrollTop = detailBody.scrollHeight;
                 const videosStatus = d.getElementById('deck-detail-videos-status').getBoundingClientRect();

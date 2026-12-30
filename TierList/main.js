@@ -968,7 +968,7 @@ function createSeriesColorAppearance(card) {
     section.setAttribute('aria-label', '系列顏色出場比例');
     const heading = document.createElement('div');
     heading.className = 'deck-detail-series-colors-heading';
-    setDetailText(heading, '系列顏色出場比例');
+    setDetailText(heading, '同系列各顏色的參賽占比');
     const bar = document.createElement('div');
     bar.className = 'deck-detail-series-colors-bar';
     bar.setAttribute('role', 'img');
@@ -1030,17 +1030,15 @@ function renderDetailAppearance(card) {
     const container = document.getElementById('deck-detail-appearance');
     container.replaceChildren();
     const item = appearanceStatistics.byId.get(card.id);
-    const heading = document.createElement('div');
-    heading.className = 'deck-detail-appearance-heading';
-    setDetailText(heading, '出場率');
+    const summary = document.createElement('div');
+    summary.className = 'deck-detail-appearance-summary';
+    const currentGroup = document.createElement('div');
+    currentGroup.className = 'deck-detail-appearance-current-group';
     const current = document.createElement('strong');
     current.className = 'deck-detail-appearance-value';
     const raw = card.statistics && card.statistics[3];
     setDetailText(current, raw || '—');
-    const description = document.createElement('span');
-    description.className = 'deck-detail-appearance-description';
-    setDetailText(description, '全體牌組中的出場比例');
-    container.append(heading, current);
+    currentGroup.appendChild(current);
     let colorAppearanceRendered = false;
     if (item) {
         const high = (appearanceStatistics.mean + appearanceStatistics.max) / 2;
@@ -1049,22 +1047,19 @@ function renderDetailAppearance(card) {
         tag.className = 'deck-detail-appearance-tag';
         setDetailText(tag, item.rate > high ? '熱門' :
             (item.rate >= appearanceStatistics.mean ? '常見' : (item.rate >= low ? '稀有' : '極罕見')));
-        container.appendChild(tag);
+        currentGroup.appendChild(tag);
     }
-    container.appendChild(description);
+    summary.appendChild(currentGroup);
     if (item) {
         const currentPosition = appearanceStatistics.max ? item.rate / appearanceStatistics.max * 100 : 0;
         const meanPosition = appearanceStatistics.max ? appearanceStatistics.mean / appearanceStatistics.max * 100 : 0;
-        const upperScale = document.createElement('div');
-        upperScale.className = 'deck-detail-appearance-scale-upper';
-        upperScale.setAttribute('aria-hidden', 'true');
-        const currentLabel = document.createElement('div');
-        currentLabel.className = 'deck-detail-appearance-scale-row is-current';
-        currentLabel.style.setProperty('--position', currentPosition + '%');
-        const currentText = document.createElement('span');
-        setDetailText(currentText, item.rate.toFixed(2) + '%');
-        currentLabel.appendChild(currentText);
-        upperScale.appendChild(currentLabel);
+        const ranking = document.createElement('span');
+        ranking.className = 'deck-detail-appearance-ranking';
+        setDetailText(ranking, '第 ' + item.rank + ' 名（前 ' +
+            Math.round(item.rank / appearanceStatistics.count * 100) + '%），共 ' +
+            appearanceStatistics.count + ' 副');
+        summary.appendChild(ranking);
+        container.appendChild(summary);
         const bar = document.createElement('div');
         bar.className = 'deck-detail-appearance-bar';
         bar.setAttribute('role', 'img');
@@ -1077,43 +1072,28 @@ function renderDetailAppearance(card) {
         mean.className = 'deck-detail-appearance-mean';
         mean.style.left = meanPosition + '%';
         bar.append(fill, mean);
-        const lowerScale = document.createElement('div');
-        lowerScale.className = 'deck-detail-appearance-scale-lower';
-        lowerScale.setAttribute('aria-hidden', 'true');
-        const start = document.createElement('span');
-        setDetailText(start, '0%');
-        const end = document.createElement('span');
-        setDetailText(end, appearanceStatistics.max.toFixed(2) + '%');
-        lowerScale.append(start, end);
-        const meanLabel = document.createElement('div');
-        meanLabel.className = 'deck-detail-appearance-scale-row is-mean';
-        meanLabel.setAttribute('aria-hidden', 'true');
-        meanLabel.style.setProperty('--position', meanPosition + '%');
+        const scale = document.createElement('div');
+        scale.className = 'deck-detail-appearance-scale';
         const meanText = document.createElement('span');
-        setDetailText(meanText, appearanceStatistics.mean.toFixed(2) + '%(平均)');
-        meanLabel.appendChild(meanText);
-        lowerScale.appendChild(meanLabel);
-        container.append(upperScale, bar, lowerScale, createSeriesColorAppearance(card));
+        meanText.className = 'deck-detail-appearance-average';
+        setDetailText(meanText, '直線是平均 ' + appearanceStatistics.mean.toFixed(2) + '%');
+        const maxText = document.createElement('span');
+        maxText.className = 'deck-detail-appearance-maximum';
+        setDetailText(maxText, '滿格是最高 ' + appearanceStatistics.max.toFixed(2) + '%');
+        scale.append(meanText, maxText);
+        container.append(bar, scale, createSeriesColorAppearance(card));
         colorAppearanceRendered = true;
-        const ranking = document.createElement('strong');
-        ranking.className = 'deck-detail-appearance-ranking';
-        setDetailText(ranking, '第 ' + item.rank + ' 名');
-        const top = document.createElement('span');
-        top.className = 'deck-detail-appearance-top';
-        setDetailText(top, '（前 ' + Math.round(item.rank / appearanceStatistics.count * 100) + '%）');
-        ranking.appendChild(top);
-        const population = document.createElement('span');
-        population.className = 'deck-detail-appearance-population';
-        setDetailText(population, '共 ' + appearanceStatistics.count + ' 副牌組');
-        container.append(ranking, population);
+    } else {
+        container.appendChild(summary);
     }
     if (!colorAppearanceRendered) container.appendChild(createSeriesColorAppearance(card));
     const note = document.createElement('p');
-    setDetailText(note, !appearanceStatistics.count ? '全體牌組暫無有效出場率資料。' :
-        (!item ? (raw ? '此牌組出場率無效或不在比較資料中。' : '此牌組尚無出場率資料。') :
-            '滿格為最高出場率 ' + appearanceStatistics.max.toFixed(2) +
-            '%；直線表示全體平均 ' + appearanceStatistics.mean.toFixed(2) + '%。'));
-    container.appendChild(note);
+    if (!appearanceStatistics.count) {
+        setDetailText(note, '全體牌組暫無有效出場率資料。');
+    } else if (!item) {
+        setDetailText(note, raw ? '此牌組出場率無效或不在比較資料中。' : '此牌組尚無出場率資料。');
+    }
+    if (note.textContent) container.appendChild(note);
 }
 
 function renderDetailStats(card) {
@@ -1144,10 +1124,15 @@ function renderDetailStats(card) {
     const temperatureLabels = { hot: '火熱', warm: '升溫中', cool: '平穩', 'low-sample': '樣本少', unknown: '資料不足' };
     temperatureTag.className = 'deck-detail-temperature-tag is-' + state;
     setDetailText(temperatureTag, temperatureLabels[state]);
-    setDetailText(document.getElementById('deck-detail-stats-summary'),
-        '參賽 ' + value(0) + '　冠軍 ' + value(1) + '　上位 ' + value(2) +
-        (!Number.isFinite(participants) && value(0) !== '—' ? '　參賽次數資料無效。' : '') +
-        (!validRate && rate !== '—' ? '　上位率資料無效，無法繪製圓環。' : ''));
+    setDetailText(document.getElementById('deck-detail-participations'), value(0));
+    setDetailText(document.getElementById('deck-detail-champions'), value(1));
+    setDetailText(document.getElementById('deck-detail-placements'), value(2));
+    const statsSummary = document.getElementById('deck-detail-stats-summary');
+    const warnings = [];
+    if (!Number.isFinite(participants) && value(0) !== '—') warnings.push('參賽次數資料無效。');
+    if (!validRate && rate !== '—') warnings.push('上位率資料無效，無法繪製圓環。');
+    setDetailText(statsSummary, warnings.join(' '));
+    statsSummary.hidden = warnings.length === 0;
 
     const chart = document.getElementById('deck-detail-chart');
     chart.replaceChildren();
