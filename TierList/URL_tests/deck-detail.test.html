@@ -312,6 +312,68 @@
         assert(sameDayHonors[0].textContent.includes('同日亞軍') &&
             sameDayHonors[1].textContent.includes('同日冠軍'),
             'Same-day honors follow the existing timeline order from right to left');
+        const newYear = new w.Date(2027, 0, 1, 23, 59);
+        assert(w.isRecentHonor(20270101, newYear) && w.isRecentHonor(20261203, newYear) &&
+            !w.isRecentHonor(20261202, newYear) && !w.isRecentHonor(20270102, newYear),
+            'NEW lasts from the event date through day 29, excluding day 30 and future events');
+        function honorDate(offset) {
+            const date = new w.Date();
+            date.setDate(date.getDate() + offset);
+            return date.getFullYear() + '/' + (date.getMonth() + 1) + '/' + date.getDate();
+        }
+        sources.details.rows = [-30, -29, 0, 1].map(function (offset) {
+            const date = honorDate(offset);
+            return Object.assign({}, honorRows[0], {
+                '日期': date, dateKey: w.detailDateKey(date), '選手(隊伍)': '選手' + offset
+            });
+        });
+        w.renderDetailHistory(first, false);
+        const datedHonors = Array.from(d.querySelectorAll('#deck-detail-honors-list > li'));
+        assert(datedHonors.map(function (item) { return Boolean(item.querySelector('.diff-badge.diff-new')); })
+            .join(',') === 'false,true,true,false',
+            'Only records within the 30-day window display the shared NEW badge');
+        const newBadge = datedHonors[2].querySelector('.diff-badge.diff-new');
+        const badgeRect = newBadge.getBoundingClientRect();
+        const honorRect = datedHonors[2].getBoundingClientRect();
+        const nameRect = datedHonors[2].querySelector('.deck-detail-honor-name').getBoundingClientRect();
+        assert(newBadge.getAttribute('aria-label') === '近期上位' &&
+            badgeRect.right <= honorRect.right && badgeRect.top >= honorRect.top &&
+            badgeRect.left >= nameRect.right,
+            'NEW is accessible and positioned at the card top right without covering the name');
+        const RealDate = w.Date;
+        const realSetTimeout = w.setTimeout;
+        let fakeNow = new RealDate(2027, 0, 1, 23, 59);
+        let refresh, refreshDelay;
+        try {
+            w.Date = class extends RealDate {
+                constructor(...args) { super(...(args.length ? args : [fakeNow.getTime()])); }
+            };
+            w.setTimeout = function (callback, delay) {
+                refresh = callback;
+                refreshDelay = delay;
+                return 0;
+            };
+            sources.details.rows = Array.from({ length: 6 }, function (_, index) {
+                return Object.assign({}, honorRows[0], {
+                    '日期': '2026/12/3', dateKey: 20261203, '選手(隊伍)': '選手' + index
+                });
+            });
+            w.renderDetailHistory(first, false);
+            await new Promise(function (resolve) { w.requestAnimationFrame(resolve); });
+            honorScroll.scrollLeft = 0;
+            assert(d.querySelector('#deck-detail-honors-list .diff-new') && refreshDelay > 0 && refreshDelay <= 60010,
+                'The board schedules a refresh at local midnight');
+            const timelineItem = d.querySelector('#deck-detail-history li');
+            fakeNow = new RealDate(2027, 0, 2, 0, 0);
+            refresh();
+            await new Promise(function (resolve) { w.requestAnimationFrame(resolve); });
+            assert(!d.querySelector('#deck-detail-honors-list .diff-new') &&
+                d.querySelector('#deck-detail-history li') === timelineItem && honorScroll.scrollLeft === 0,
+                'An open board removes expired NEW without rebuilding the timeline or resetting scroll');
+        } finally {
+            w.Date = RealDate;
+            w.setTimeout = realSetTimeout;
+        }
         sources.details.rows = honorRows;
         w.openDeckDetail(second);
         assert(d.querySelectorAll('#deck-detail-honors-list > li').length === 1,

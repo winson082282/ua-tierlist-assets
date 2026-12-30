@@ -35,6 +35,7 @@ let activeDetailCard = null;
 let detailPageScrollPosition = null;
 let detailHistoryFilter = 'all';
 let detailHonorsSignature = null;
+let detailHonorsRefreshTimer = null;
 let appearanceStatistics = { count: 0, max: null, mean: null, byId: new Map() };
 let seriesColorAppearanceStatistics = new Map();
 const detailSources = {
@@ -1645,20 +1646,40 @@ function renderDetailStats(card) {
     scrollDetailTrendToEnd();
 }
 
-function renderDetailHonors(card, entries) {
+function isRecentHonor(dateKey, now = new Date()) {
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const year = Math.floor(dateKey / 10000);
+    const month = Math.floor(dateKey / 100) % 100;
+    const day = dateKey % 100;
+    const age = (today - Date.UTC(year, month - 1, day)) / 86400000;
+    return age >= 0 && age < 30;
+}
+
+function renderDetailHonors(card, entries, preserveScroll = false) {
     const section = document.getElementById('deck-detail-honors');
     const list = document.getElementById('deck-detail-honors-list');
     const scroll = document.getElementById('deck-detail-honors-scroll');
+    const now = new Date();
     const ranks = new Set(['冠軍', '亞軍', '季軍', '殿軍', '四強']);
     const honors = entries.filter(function (entry) {
         return entry.type === 'details' && ranks.has(decodeDisplayText(entry.row['名次']));
     }).reverse();
     const signature = JSON.stringify([card.id, honors.map(function (entry) {
         const row = entry.row;
-        return [row['日期'], row['賽事種類'], row['選手(隊伍)'], row['名次']];
+        return [row['日期'], row['賽事種類'], row['選手(隊伍)'], row['名次'], isRecentHonor(row.dateKey, now)];
     })]);
+    clearTimeout(detailHonorsRefreshTimer);
+    detailHonorsRefreshTimer = null;
+    if (honors.length) {
+        const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        detailHonorsRefreshTimer = setTimeout(function () {
+            detailHonorsRefreshTimer = null;
+            if (activeDetailCard === card) renderDetailHonors(card, entries, true);
+        }, nextDay.getTime() - now.getTime() + 10);
+    }
     if (signature === detailHonorsSignature) return;
     detailHonorsSignature = signature;
+    const previousScrollLeft = scroll.scrollLeft;
     list.replaceChildren();
     section.hidden = honors.length === 0;
     if (!honors.length) return;
@@ -1675,6 +1696,14 @@ function renderDetailHonors(card, entries) {
             (kind === '三對三團體賽' ? '三對三' : '店賽');
         const item = document.createElement('li');
         item.className = 'deck-detail-honor' + (rank === '冠軍' ? ' is-champion' : '');
+        if (isRecentHonor(row.dateKey, now)) {
+            item.classList.add('has-new');
+            const badge = document.createElement('span');
+            badge.className = 'diff-badge diff-new';
+            badge.setAttribute('aria-label', '近期上位');
+            badge.textContent = 'NEW';
+            item.appendChild(badge);
+        }
         const personGroup = document.createElement('div');
         personGroup.className = 'deck-detail-honor-person';
         const icon = document.createElement('span');
@@ -1705,7 +1734,7 @@ function renderDetailHonors(card, entries) {
     });
     requestAnimationFrame(function () {
         if (activeDetailCard === card && detailHonorsSignature === signature) {
-            scroll.scrollLeft = scroll.scrollWidth;
+            scroll.scrollLeft = preserveScroll ? previousScrollLeft : scroll.scrollWidth;
         }
     });
 }
@@ -2046,6 +2075,8 @@ function setupDeckDetailDialog() {
     dialog.addEventListener('close', function () {
         if (!dialog.open) {
             activeDetailCard = null;
+            clearTimeout(detailHonorsRefreshTimer);
+            detailHonorsRefreshTimer = null;
             unlockDetailPageScroll();
         }
     });

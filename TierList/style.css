@@ -1195,6 +1195,7 @@ html.deck-detail-open body {
 }
 
 .deck-detail-honor {
+    position: relative;
     width: 160px;
     padding: 8px;
     border-top: 4px solid var(--deck-detail-placed);
@@ -1207,6 +1208,17 @@ html.deck-detail-open body {
     border-top-color: var(--deck-detail-champion);
     background: #fff3d1;
     color: #8a5a00;
+}
+
+.deck-detail-honor .diff-badge {
+    top: 4px;
+    right: 4px;
+    bottom: auto;
+    left: auto;
+}
+
+.deck-detail-honor.has-new .deck-detail-honor-person {
+    padding-right: 40px;
 }
 
 .deck-detail-honor-person {
