@@ -1116,6 +1116,11 @@ html.deck-detail-open body {
     min-width: 0;
 }
 
+.deck-detail-performance > h3 {
+    position: relative;
+    z-index: 3;
+}
+
 .deck-detail-performance-content {
     display: grid;
     grid-template-columns: 112px minmax(0, 1fr);
