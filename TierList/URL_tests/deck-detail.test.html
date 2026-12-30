@@ -313,12 +313,13 @@
             'Mixed decks display a thumbnail or an identifiable fallback');
         rows[6].querySelector('.deck-detail-mixed img').dispatchEvent(new w.Event('error'));
         assert(rows[6].querySelector('.deck-detail-mixed').textContent === 'AOT-G02', 'Failed thumbnail retains its ID');
-        const points = Array.from(d.querySelectorAll('#deck-detail-chart circle, #deck-detail-chart .deck-detail-trend-star, #deck-detail-chart .deck-detail-trend-trophy'));
+        const points = Array.from(d.querySelectorAll('#deck-detail-chart circle:not(.deck-detail-trend-combined-dot), ' +
+            '#deck-detail-chart .deck-detail-trend-star, #deck-detail-chart .deck-detail-trend-trophy'));
         const pointY = function (point) {
             const bounds = point.getBoundingClientRect();
             return bounds.top + bounds.height / 2;
         };
-        assert(points.length === 4 && points[0].classList.contains('is-champion') &&
+        assert(points.length === 3 && points[0].classList.contains('is-champion') &&
             points[0].classList.contains('deck-detail-trend-trophy') &&
             points[0].tagName.toLowerCase() === 'path' && points[1].classList.contains('is-placed') &&
             points[1].classList.contains('deck-detail-trend-star') &&
@@ -328,6 +329,8 @@
             points[1].getBoundingClientRect().width > points[2].getBoundingClientRect().width &&
             pointY(points[0]) > pointY(points[1]) && pointY(points[2]) > pointY(points[0]),
             'Trend uses larger trophy and four-point star markers for ranked results');
+        assert(d.querySelectorAll('#deck-detail-chart .deck-detail-trend-combined-dot').length === 2,
+            'Same-event duplicate decks use two result dots under one main marker');
         const trophyPoint = d.querySelector('#deck-detail-chart svg').createSVGPoint();
         function trophyFillAt(x, y) {
             trophyPoint.x = x;
@@ -362,6 +365,7 @@
             d.querySelector('#deck-detail-chart svg').getAttribute('aria-label').includes('2026/10/1'),
             'Trend reports omitted scores and has an accessible description');
         const chartLabel = d.querySelector('#deck-detail-chart svg').getAttribute('aria-label');
+        const chartPlotBeforeFilter = d.querySelector('.deck-detail-chart-plot');
         const appearanceBeforeFilter = d.getElementById('deck-detail-appearance').textContent;
         assert(Array.from(d.querySelectorAll('[data-detail-filter]')).map(function (button) {
             return button.textContent;
@@ -370,6 +374,7 @@
         assert(d.querySelectorAll('#deck-detail-history li').length === 5 &&
             !d.querySelector('#deck-detail-history .deck-detail-event') &&
             d.querySelector('[data-detail-filter="tournaments"]').getAttribute('aria-pressed') === 'true' &&
+            d.querySelector('.deck-detail-chart-plot') === chartPlotBeforeFilter &&
             d.querySelector('#deck-detail-chart svg').getAttribute('aria-label') === chartLabel &&
             d.getElementById('deck-detail-appearance').textContent === appearanceBeforeFilter,
             'Tournament filter shows all participation records without events or chart changes');
@@ -389,11 +394,13 @@
         });
         w.renderDetailHistory(first);
         const placedBadges = Array.from(d.querySelectorAll('#deck-detail-history .deck-detail-rank'));
-        const placedPoints = Array.from(d.querySelectorAll('#deck-detail-chart circle, #deck-detail-chart .deck-detail-trend-star, #deck-detail-chart .deck-detail-trend-trophy'));
-        assert(placedBadges.length === 4 && placedPoints.length === 4 &&
-            placedBadges.every(function (badge, index) {
+        const placedPoints = Array.from(d.querySelectorAll('#deck-detail-chart circle:not(.deck-detail-trend-combined-dot), ' +
+            '#deck-detail-chart .deck-detail-trend-star, #deck-detail-chart .deck-detail-trend-trophy'));
+        assert(placedBadges.length === 4 && placedPoints.length === 1 &&
+            d.querySelectorAll('.deck-detail-trend-combined-dot').length === 4 &&
+            placedBadges.every(function (badge) {
                 return badge.classList.contains('is-placed') &&
-                    w.getComputedStyle(badge).backgroundColor === w.getComputedStyle(placedPoints[index]).fill &&
+                    w.getComputedStyle(badge).backgroundColor === w.getComputedStyle(placedPoints[0]).fill &&
                     w.getComputedStyle(badge).color === 'rgb(255, 255, 255)';
             }), 'All non-champion placements use the trend point color');
         sources.details.rows = [];
@@ -554,15 +561,15 @@
         const originalDetails = sources.details.rows;
         const originalEvents = sources.events.rows;
         const trendDetails = '牌組ID,日期,賽事種類,賽事,選手(隊伍),歷史分數,名次,混合牌組\n' +
-            'AOT-Y02,2024/1/1,賽事,初始前,甲,0,,\n' +
-            'AOT-Y02,2024/1/3,賽事,同日賽事,乙,2,冠軍,\n' +
-            'AOT-Y02,2024/1/5,賽事,平分賽事,丙,1,,\n';
+            'AOT-Y02,2026/7/1,賽事,初始前,甲,0,,\n' +
+            'AOT-Y02,2026/7/3,賽事,同日賽事,乙,2,冠軍,\n' +
+            'AOT-Y02,2026/7/5,賽事,平分賽事,丙,1,,\n';
         const trendEvents = '日期,事件類型,範圍,代碼,標題,新分\n' +
-            '2024/1/2,初始評分,牌組,AOT-Y02,初始評分,0\n' +
-            '2024/1/3,分數異動,牌組,AOT-Y02,分數異動 +2,2\n' +
-            '2024/1/4,分數異動,牌組,AOT-Y02,分數異動 -1,1\n' +
-            '2024/1/5,分數異動,牌組,AOT-Y02,分數異動 ±0,1\n' +
-            '2024/1/6,其他事件,牌組,AOT-Y02,非賽事活動,\n';
+            '2026/7/2,初始評分,牌組,AOT-Y02,初始評分,0\n' +
+            '2026/7/3,分數異動,牌組,AOT-Y02,分數異動 +2,2\n' +
+            '2026/7/4,分數異動,牌組,AOT-Y02,分數異動 -1,1\n' +
+            '2026/7/5,分數異動,牌組,AOT-Y02,分數異動 ±0,1\n' +
+            '2026/7/6,其他事件,牌組,AOT-Y02,非賽事活動,\n';
         sources.details.rows = w.parseCSVObjects(trendDetails, sources.details.columns);
         sources.events.rows = w.parseCSVObjects(trendEvents, sources.events.columns);
         sources.details.rows.concat(sources.events.rows).forEach(function (row) { row.dateKey = w.detailDateKey(row['日期']); });
@@ -578,7 +585,7 @@
             trendSvg.querySelectorAll('.deck-detail-trend-trophy').length === 1 &&
             trendSvg.querySelectorAll('.deck-detail-trend-event-point').length === 1,
             'Trend displays score events, a hollow diamond and trophy tournament marker');
-        assert(descriptions[0].includes('2024/1/1') && descriptions[1].includes('初始評分') &&
+        assert(descriptions[0].includes('2026/7/1') && descriptions[1].includes('初始評分') &&
             descriptions[2].includes('+2') && descriptions[3].includes('冠軍'),
             'Trend keeps pre-initial tournaments and places same-day events first');
         const stepLine = trendSvg.querySelector('.deck-detail-trend-line');
@@ -589,14 +596,12 @@
         const box = trendSvg.getBBox();
         assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= trendSvg.viewBox.baseVal.width &&
             box.y + box.height <= trendSvg.viewBox.baseVal.height, 'Trend markers fit inside the SVG');
-        const timeLabels = Array.from(trendSvg.querySelectorAll('text')).filter(function (text) {
-            return text.textContent === '舊' || text.textContent === '新';
-        });
+        const timeLabels = Array.from(trendSvg.querySelectorAll('.deck-detail-trend-month-label'));
         const bottomGrid = Math.max.apply(null, Array.from(trendSvg.querySelectorAll('.deck-detail-trend-grid-line'))
             .map(function (line) { return Number(line.getAttribute('y1')); }));
-        assert(timeLabels.length === 2 && timeLabels.every(function (text) {
-            return Number(text.getAttribute('y')) === bottomGrid + 25;
-        }), 'Time labels sit closer to the trend plot');
+        assert(timeLabels.length === 1 && timeLabels[0].textContent === '2026/7月' &&
+            Number(timeLabels[0].getAttribute('y')) === bottomGrid + 25,
+            'Monthly labels sit below the trend plot');
         for (let i = 0; i < 4; i++) sources.events.rows.push(Object.assign({}, sources.events.rows[3]));
         w.renderDetailHistory(first);
         const longTrend = d.querySelector('#deck-detail-chart svg');
@@ -608,13 +613,144 @@
         const savedTrendDetails = sources.details.rows;
         const savedTrendEvents = sources.events.rows;
         sources.details.rows = [
+            Object.assign({}, savedTrendDetails[1], {
+                '日期': '2026/8/8', '歷史分數': '4', '名次': '', '選手(隊伍)': '參賽者'
+            }),
+            Object.assign({}, savedTrendDetails[1], {
+                '日期': '2026/8/8', '歷史分數': '4', '名次': '四強', '選手(隊伍)': '上位者'
+            }),
+            Object.assign({}, savedTrendDetails[1], {
+                '日期': '2026/8/8', '歷史分數': '4', '名次': '冠軍', '選手(隊伍)': '冠軍者'
+            }),
+            Object.assign({}, savedTrendDetails[1], {
+                '日期': '2026/8/8', '歷史分數': '3', '名次': '亞軍', '選手(隊伍)': '不同分數'
+            })
+        ];
+        sources.details.rows.forEach(function (row) { row.dateKey = w.detailDateKey(row['日期']); });
+        sources.events.rows = [];
+        w.renderDetailStats(first);
+        const combinedPlot = d.querySelector('.deck-detail-chart-plot');
+        const combinedMain = combinedPlot.querySelectorAll('.deck-detail-trend-trophy, .deck-detail-trend-star, circle:not(.deck-detail-trend-combined-dot)');
+        const combinedDots = combinedPlot.querySelectorAll('.deck-detail-trend-combined-dot');
+        assert(combinedMain.length === 2 && combinedMain[0].classList.contains('deck-detail-trend-trophy') &&
+            combinedDots.length === 3 &&
+            combinedDots[0].classList.contains('is-champion') &&
+            combinedDots[1].classList.contains('is-placed') &&
+            combinedDots[2].classList.contains('is-participated'),
+            'Same-event decks use the highest result and one dot per member without merging different scores');
+        const combinedTrophy = combinedMain[0].parentElement;
+        combinedTrophy.dispatchEvent(new w.Event('click', { bubbles: true }));
+        const combinedDetail = d.querySelector('.deck-detail-trend-detail');
+        assert(!combinedDetail.hidden && combinedDetail.textContent.includes('冠軍者') &&
+            combinedDetail.textContent.includes('上位者') && combinedDetail.textContent.includes('參賽者'),
+            'Selecting a combined marker shows every deck detail');
+
+        const preEventRows = [];
+        for (let day = 28; day <= 30; day++) {
+            preEventRows.push({
+                '日期': '2026/6/' + day,
+                '事件類型': '其他事件',
+                '範圍': '牌組',
+                '代碼': first.id,
+                '標題': '開站前事件 ' + day,
+                '新分': '',
+                dateKey: w.detailDateKey('2026/6/' + day)
+            });
+        }
+        preEventRows.push({
+            '日期': '2026/7/2',
+            '事件類型': '初始評分',
+            '範圍': '牌組',
+            '代碼': first.id,
+            '標題': '初始評分',
+            '新分': '2',
+            dateKey: w.detailDateKey('2026/7/2')
+        });
+        for (let day = 1; day <= 10; day++) {
+            preEventRows.push({
+                '日期': '2026/9/' + day,
+                '事件類型': '其他事件',
+                '範圍': '牌組',
+                '代碼': first.id,
+                '標題': '九月事件 ' + day,
+                '新分': '',
+                dateKey: w.detailDateKey('2026/9/' + day)
+            });
+        }
+        preEventRows.push({
+            '日期': '2026/12/1', '事件類型': '其他事件', '範圍': '牌組',
+            '代碼': first.id, '標題': '十二月事件', '新分': '',
+            dateKey: w.detailDateKey('2026/12/1')
+        });
+        sources.details.rows = [
+            Object.assign({}, savedTrendDetails[0], { '日期': '2026/7/1', '歷史分數': '2', '名次': '' })
+        ];
+        sources.details.rows[0].dateKey = w.detailDateKey('2026/7/1');
+        sources.events.rows = preEventRows;
+        w.eval('detailTrendPreOpen = false');
+        w.renderDetailStats(first);
+        const preDivider = d.querySelector('[data-trend-section="pre"]');
+        const septemberDivider = d.querySelector('[data-trend-section="2026/9月"]');
+        const augustDivider = d.querySelector('[data-trend-section="2026/8月"]');
+        const monthPlot = d.querySelector('.deck-detail-chart-plot');
+        const chartScroller = d.querySelector('.deck-detail-chart-scroll');
+        const chartAxis = d.querySelector('.deck-detail-chart-axis');
+        assert(preDivider && preDivider.getAttribute('data-entry-count') === '3' &&
+            septemberDivider.getAttribute('data-entry-count') === '10' &&
+            augustDivider.getAttribute('data-entry-count') === '0' &&
+            Number(septemberDivider.getAttribute('data-section-width')) >
+                Number(augustDivider.getAttribute('data-section-width')),
+            'Pre-launch and normal months expand by entry count while empty months stay narrow');
+        const preEventPoints = Array.from(monthPlot.querySelectorAll('.deck-detail-trend-event-point')).slice(0, 3);
+        const initialFlag = monthPlot.querySelector('.deck-detail-trend-flag');
+        const initialY = Number(initialFlag.getAttribute('y')) + 18;
+        const preLine = 'M' + Number(preDivider.getAttribute('x1')) + ',' + initialY +
+            ' H' + (Number(preDivider.getAttribute('x1')) +
+                Number(preDivider.getAttribute('data-section-width')));
+        assert(monthPlot.querySelectorAll('.deck-detail-trend-event-point').length === 14 &&
+            preEventPoints.length === 3 &&
+            preEventPoints.every(function (point) {
+                return Number(point.points[1].y) === initialY;
+            }) &&
+            monthPlot.querySelector('.deck-detail-trend-line').getAttribute('d').includes(preLine) &&
+            !chartAxis.querySelector('.deck-detail-trend-grid-line') &&
+            monthPlot.querySelectorAll('.deck-detail-trend-grid-line').length === 1,
+            '6/30 and earlier events stay on the initial-score line with a frozen axis');
+        await waitFor(function () {
+            return chartScroller.scrollWidth > chartScroller.clientWidth &&
+                Math.abs(chartScroller.scrollLeft - (chartScroller.scrollWidth - chartScroller.clientWidth)) < 1;
+        }, 'trend defaults to rightmost position');
+        const axisLeft = chartAxis.getBoundingClientRect().left;
+        chartScroller.scrollLeft = 0;
+        assert(Math.abs(chartAxis.getBoundingClientRect().left - axisLeft) < 0.1,
+            'Frozen Y axis does not move when trend content scrolls');
+        const preWidthBeforeExpand = preDivider.getAttribute('data-section-width');
+        d.querySelector('.deck-detail-trend-pre-toggle').dispatchEvent(new w.Event('click', { bubbles: true }));
+        const expandedPreToggle = d.querySelector('.deck-detail-trend-pre-toggle');
+        const expandedPreDivider = d.querySelector('[data-trend-section="pre"]');
+        assert(expandedPreToggle.getAttribute('aria-label').includes('收合') &&
+            d.querySelectorAll('.deck-detail-chart-plot .deck-detail-trend-event-point').length === 14 &&
+            !d.querySelector('.deck-detail-trend-detail').hidden &&
+            d.querySelector('.deck-detail-trend-detail').textContent.includes('開站前事件 30') &&
+            expandedPreDivider.getAttribute('data-entry-count') === '3' &&
+            expandedPreDivider.getAttribute('data-section-width') === preWidthBeforeExpand,
+            'Expanding pre-launch preserves event icons and reveals the full pre-launch event list');
+        const restoredTrendPlot = d.querySelector('.deck-detail-chart-plot');
+        await waitFor(function () {
+            const scroller = d.querySelector('.deck-detail-chart-scroll');
+            return scroller && Math.abs(scroller.scrollLeft - (scroller.scrollWidth - scroller.clientWidth)) < 1;
+        }, 'expanded trend returns to rightmost position');
+        assert(restoredTrendPlot === d.querySelector('.deck-detail-chart-plot'),
+            'The expanded pre-launch chart remains rendered');
+
+        sources.details.rows = [
             Object.assign({}, savedTrendDetails[0], { '歷史分數': '3' }),
             Object.assign({}, savedTrendDetails[1], { '歷史分數': '6' })
         ];
         sources.events.rows = [];
         w.renderDetailStats(first);
         const gridSvg = d.querySelector('#deck-detail-chart svg');
-        const gridLabels = Array.from(gridSvg.querySelectorAll('.deck-detail-trend-grid-label'));
+        const gridLabels = Array.from(d.querySelectorAll('.deck-detail-chart-axis .deck-detail-trend-grid-label'));
         const gridLines = Array.from(gridSvg.querySelectorAll('.deck-detail-trend-grid-line'));
         const gridPoints = gridSvg.querySelectorAll('circle, .deck-detail-trend-star, .deck-detail-trend-trophy');
         assert(gridLabels.map(function (label) { return label.textContent; }).join(',') === '6,5,4,3' &&
@@ -636,21 +772,19 @@
         assert(d.querySelectorAll('#deck-detail-chart .deck-detail-trend-grid-line').length === 1,
             'A single score has one grid line');
         const singleSvg = d.querySelector('#deck-detail-chart svg');
-        const singleLabel = Array.from(singleSvg.querySelectorAll('text')).find(function (text) {
-            return text.textContent === '舊';
-        });
+        const singleLabel = singleSvg.querySelector('.deck-detail-trend-month-label');
         assert(Number(singleLabel.getAttribute('y')) -
             Number(singleSvg.querySelector('.deck-detail-trend-grid-line').getAttribute('y1')) === 25,
-            'Time labels stay near the plot for a single score');
+            'Monthly labels stay near the plot for a single score');
         sources.details.rows = [];
         sources.events.rows = [Object.assign({}, savedTrendEvents[3], { '標題': '分數異動 -1', '新分': '0' })];
         w.renderDetailStats(first);
         const fallingSvg = d.querySelector('#deck-detail-chart svg');
         const fallingText = Array.from(fallingSvg.querySelectorAll('text'));
         const deltaBox = fallingText.find(function (text) { return text.textContent === '-1'; }).getBBox();
-        const newBox = fallingText.find(function (text) { return text.textContent === '新'; }).getBBox();
-        assert(deltaBox.y + deltaBox.height <= newBox.y,
-            'Time labels do not overlap a downward score annotation');
+        const monthBox = fallingSvg.querySelector('.deck-detail-trend-month-label').getBBox();
+        assert(deltaBox.y + deltaBox.height <= monthBox.y,
+            'Monthly labels do not overlap a downward score annotation');
         sources.details.rows = savedTrendDetails;
         sources.events.rows = savedTrendEvents;
         const invalidEvent = Object.assign({}, sources.events.rows[0], {
@@ -880,9 +1014,11 @@
             'Single zero-score record and missing placement rate render safely');
         sources.details.rows = [zeroRow, Object.assign({}, zeroRow)];
         w.openDeckDetail(first);
-        const equalPoints = d.querySelectorAll('#deck-detail-chart circle');
-        assert(equalPoints.length === 2 && equalPoints[0].getAttribute('cy') === equalPoints[1].getAttribute('cy'),
-            'Equal scores render at the same height');
+        const equalPoints = d.querySelectorAll('#deck-detail-chart circle.is-participated:not(.deck-detail-trend-combined-dot)');
+        const equalDots = d.querySelectorAll('#deck-detail-chart .deck-detail-trend-combined-dot');
+        assert(equalPoints.length === 1 && equalDots.length === 2 &&
+            equalDots[0].getAttribute('cy') === equalDots[1].getAttribute('cy'),
+            'Equal same-event scores merge into one main point with result dots');
         first.statistics[4] = '120%';
         w.openDeckDetail(first);
         assert(d.getElementById('deck-detail-stats-summary').textContent.includes('上位率資料無效') &&

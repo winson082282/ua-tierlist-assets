@@ -1310,14 +1310,52 @@ html.deck-detail-open body {
 }
 
 .deck-detail-chart {
-    overflow-x: auto;
+    overflow: visible;
 }
 
 .deck-detail-chart svg {
     display: block;
     max-width: none;
     height: auto;
-    margin: 0 auto;
+}
+
+.deck-detail-chart-layout {
+    display: flex;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.deck-detail-chart-axis {
+    flex: 0 0 26px;
+    order: -1;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+}
+
+.deck-detail-chart-scroll {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.deck-detail-chart-plot {
+    margin-left: 0;
+}
+
+.deck-detail-chart svg [role="button"],
+.deck-detail-trend-hit-target {
+    cursor: pointer;
+}
+
+.deck-detail-trend-detail {
+    margin-top: 6px !important;
+    text-align: left;
+    white-space: pre-line;
+}
+
+.deck-detail-trend-pre-background {
+    fill: #f3f4f6;
 }
 
 .deck-detail-chart p {

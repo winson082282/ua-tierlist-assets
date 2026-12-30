@@ -34,6 +34,7 @@ let seriesNames = new Map();
 let activeDetailCard = null;
 let detailPageScrollPosition = null;
 let detailHistoryFilter = 'all';
+let detailTrendPreOpen = false;
 let appearanceStatistics = { count: 0, max: null, mean: null, byId: new Map() };
 let seriesColorAppearanceStatistics = new Map();
 const detailSources = {
@@ -50,6 +51,13 @@ function createSvgElement(tagName, attributes = {}) {
         element.setAttribute(name, attributes[name]);
     });
     return element;
+}
+
+function scrollDetailTrendToEnd() {
+    requestAnimationFrame(function () {
+        const scroller = document.querySelector('.deck-detail-chart-scroll');
+        if (scroller) scroller.scrollLeft = scroller.scrollWidth;
+    });
 }
 
 function loadDeckImage(img) {
@@ -1183,7 +1191,9 @@ function renderDetailStats(card) {
         return a.row.dateKey - b.row.dateKey ||
             (a.type === 'game' ? 1 : 0) - (b.type === 'game' ? 1 : 0) || a.index - b.index;
     });
-    const firstScoreEntry = entries.find(function (entry) { return entry.type !== 'event'; });
+    const initialScoreEntry = entries.find(function (entry) { return entry.type === 'initial'; });
+    const firstScoreEntry = initialScoreEntry ||
+        entries.find(function (entry) { return entry.type !== 'event'; });
     let currentScore = null;
     entries.forEach(function (entry) {
         if (entry.type === 'event') {
@@ -1206,7 +1216,61 @@ function renderDetailStats(card) {
         return;
     }
 
-    const width = Math.max(300, entries.length * 28 + 42);
+    function resultLevel(row) {
+        if (!row || !row['名次'] || row['名次'] === '\u53c3\u8cfd') return 0;
+        return row['名次'] === '\u51a0\u8ecd' ? 2 : 1;
+    }
+    const mergedEntries = [];
+    const mergedGames = new Map();
+    entries.forEach(function (entry) {
+        if (entry.type !== 'game') {
+            mergedEntries.push(entry);
+            return;
+        }
+        if (!entry.row['賽事']) {
+            mergedEntries.push(Object.assign({}, entry, {
+                members: [entry],
+                resultLevel: resultLevel(entry.row)
+            }));
+            return;
+        }
+        const key = entry.row.dateKey + '\u001f' + (entry.row['賽事'] || '') + '\u001f' + entry.score;
+        const existing = mergedGames.get(key);
+        if (!existing) {
+            const merged = Object.assign({}, entry, { members: [entry], resultLevel: resultLevel(entry.row) });
+            mergedEntries.push(merged);
+            mergedGames.set(key, merged);
+            return;
+        }
+        existing.members.push(entry);
+        if (resultLevel(entry.row) > existing.resultLevel) {
+            existing.row = entry.row;
+            existing.index = entry.index;
+            existing.resultLevel = resultLevel(entry.row);
+        }
+    });
+
+    const PRE_END_DATE_KEY = 20260630;
+    const FIRST_MONTH = 202607;
+    const ENTRY_WIDTH = 28;
+    const EMPTY_MONTH_WIDTH = 34;
+    const preEntries = mergedEntries.filter(function (entry) { return entry.row.dateKey <= PRE_END_DATE_KEY; });
+    const postEntries = mergedEntries.filter(function (entry) { return entry.row.dateKey > PRE_END_DATE_KEY; });
+    const monthValue = function (dateKey) {
+        return Math.floor(dateKey / 100);
+    };
+    const monthLabel = function (value) {
+        const year = Math.floor(value / 100);
+        const month = value % 100;
+        return year + '/' + month + '月';
+    };
+    const monthNumber = function (value) {
+        return Math.floor(value / 100) * 12 + value % 100 - 1;
+    };
+    const monthFromNumber = function (value) {
+        const year = Math.floor(value / 12);
+        return year * 100 + (value - year * 12) + 1;
+    };
     const scores = entries.reduce(function (values, entry) {
         if (entry.type === 'event') return values;
         values.push(entry.score);
@@ -1230,56 +1294,199 @@ function renderDetailStats(card) {
     if (min !== max) ticks.push(min);
     const plotHeight = showIntegerTicks ? Math.max(68, (max - min) * 16) : 68;
     const yForScore = function (score) {
-        return !scores.length || max === min ? 62 : 28 + (max - score) * plotHeight / (max - min);
+        return !scores.length || score === null || max === min ? 62 :
+            28 + (max - score) * plotHeight / (max - min);
     };
-    const coords = entries.map(function (entry, index) {
-        return {
-            x: entries.length === 1 ? width / 2 : 26 + index * (width - 42) / (entries.length - 1),
-            y: yForScore(entry.score)
-        };
+    const sections = [];
+    if (preEntries.length) {
+        sections.push({
+            kind: 'pre',
+            entries: preEntries,
+            count: preEntries.length,
+            width: Math.max(EMPTY_MONTH_WIDTH, preEntries.length * ENTRY_WIDTH)
+        });
+    }
+    if (postEntries.length) {
+        const lastMonth = monthValue(postEntries[postEntries.length - 1].row.dateKey);
+        for (let value = monthNumber(FIRST_MONTH); value <= monthNumber(lastMonth); value++) {
+            const month = monthFromNumber(value);
+            const monthEntries = postEntries.filter(function (entry) {
+                return monthValue(entry.row.dateKey) === month;
+            });
+            sections.push({
+                kind: 'month',
+                value: month,
+                entries: monthEntries,
+                count: monthEntries.length,
+                width: Math.max(EMPTY_MONTH_WIDTH, monthEntries.length * ENTRY_WIDTH)
+            });
+        }
+    }
+    if (!sections.length) {
+        if (!messages.length) messages.push('暫無可顯示的分數走勢資料。');
+        messages.forEach(function (text) {
+            const message = document.createElement('p');
+            setDetailText(message, text);
+            chart.appendChild(message);
+        });
+        return;
+    }
+    const layoutWidth = Math.max(280, chart.clientWidth - 26);
+    const baseWidth = sections.reduce(function (total, section) { return total + section.width; }, 0);
+    const extraWidth = Math.max(0, layoutWidth - baseWidth);
+    sections.forEach(function (section) {
+        section.width += sections.length ? extraWidth / sections.length : 0;
     });
-    const labelY = entries.reduce(function (bottom, entry, index) {
-        return entry.type === 'change' && entry.delta < 0 ? Math.max(bottom, coords[index].y + 34) : bottom;
+    const width = sections.reduce(function (total, section) { return total + section.width; }, 0);
+    const coords = new Map();
+    let sectionX = 0;
+    sections.forEach(function (section) {
+        section.x = sectionX;
+        section.entries.forEach(function (entry, index) {
+            const cellWidth = section.width / section.entries.length;
+            coords.set(entry, {
+                x: section.x + (index + 0.5) * cellWidth,
+                y: yForScore(entry.score)
+            });
+        });
+        sectionX += section.width;
+    });
+    const labelY = mergedEntries.reduce(function (bottom, entry) {
+        const coord = coords.get(entry);
+        return entry.type === 'change' && entry.delta < 0 && coord ?
+            Math.max(bottom, coord.y + 34) : bottom;
     }, (max === min ? 62 : 28 + plotHeight) + 25);
     const chartHeight = labelY + 3;
-    const svg = createSvgElement('svg', {
-        viewBox: '0 0 ' + width + ' ' + chartHeight,
-        width: width,
+    const layout = document.createElement('div');
+    layout.className = 'deck-detail-chart-layout';
+    const axis = createSvgElement('svg', {
+        class: 'deck-detail-chart-axis',
+        viewBox: '0 0 26 ' + chartHeight,
+        width: '26',
         height: chartHeight,
-        role: 'img',
-        'aria-label': decodeDisplayText('歷史分數走勢，由舊到新。' + entries.map(function (entry) {
-            return entry.row['日期'] + ' ' + (entry.type === 'game' ?
-                entry.score + '分 ' + (entry.row['名次'] || '參賽') :
-                (entry.type === 'event' ? '事件 ' + entry.row['標題'] :
-                    entry.row['標題'] + ' 分數：' + entry.score));
-        }).join('；'))
+        'aria-hidden': 'true'
     });
-    const gameCount = entries.filter(function (entry) { return entry.type === 'game'; }).length;
-    if (gameCount <= 9) svg.style.width = 'min(' + width + 'px, ' + (width / 3) + '%)';
     ticks.forEach(function (score) {
         const y = yForScore(score);
-        const gridLine = createSvgElement('line', {
-            class: 'deck-detail-trend-grid-line',
-            x1: '22', x2: width - 16,
-            y1: y, y2: y,
-            stroke: '#e3e6ec',
-            'stroke-dasharray': '3 3'
-        });
-        svg.appendChild(gridLine);
         const text = createSvgElement('text', {
             class: 'deck-detail-trend-grid-label',
             x: '2', y: y + 3,
             'font-size': '10', fill: '#667085'
         });
         setDetailText(text, score);
-        svg.appendChild(text);
+        axis.appendChild(text);
+    });
+    const scroller = document.createElement('div');
+    scroller.className = 'deck-detail-chart-scroll';
+    scroller.tabIndex = 0;
+    scroller.setAttribute('aria-label', '歷史分數走勢，可左右捲動');
+    const svg = createSvgElement('svg', {
+        class: 'deck-detail-chart-plot',
+        viewBox: '0 0 ' + width + ' ' + chartHeight,
+        width: width,
+        height: chartHeight,
+        role: 'img',
+        'aria-label': decodeDisplayText('歷史分數走勢，由舊到新。' + mergedEntries.map(function (entry) {
+            const members = entry.members || [entry];
+            return entry.row['日期'] + ' ' + (entry.type === 'game' ?
+                entry.score + '分 ' + (entry.row['名次'] || '參賽') :
+                (entry.type === 'event' ? '事件 ' + entry.row['標題'] :
+                    entry.row['標題'] + ' 分數：' + entry.score)) +
+                (members.length > 1 ? '，同賽事共 ' + members.length + ' 副' : '');
+        }).join('；'))
+    });
+    ticks.forEach(function (score) {
+        const y = yForScore(score);
+        const gridLine = createSvgElement('line', {
+            class: 'deck-detail-trend-grid-line',
+            x1: '0', x2: width,
+            y1: y, y2: y,
+            stroke: '#e3e6ec',
+            'stroke-dasharray': '3 3'
+        });
+        svg.appendChild(gridLine);
+    });
+    sections.forEach(function (section, sectionIndex) {
+        if (section.kind === 'pre') {
+            const background = createSvgElement('rect', {
+                class: 'deck-detail-trend-pre-background',
+                x: section.x, y: 0, width: section.width, height: labelY - 1,
+                rx: '6', fill: '#f3f4f6'
+            });
+            svg.appendChild(background);
+            const toggle = createSvgElement('g', {
+                class: 'deck-detail-trend-pre-toggle',
+                tabindex: '0', role: 'button', focusable: 'true',
+                'aria-label': '開站前，' + (detailTrendPreOpen ? '收合' : '展開') + ' ' +
+                    section.count + ' 筆事件'
+            });
+            const title = createSvgElement('text', {
+                x: section.x + section.width / 2, y: 13,
+                'text-anchor': 'middle', 'font-size': '10', fill: '#667085'
+            });
+            setDetailText(title, '開站前 ' + (detailTrendPreOpen ? '▾' : '▸'));
+            toggle.appendChild(title);
+            const hint = createSvgElement('text', {
+                x: section.x + section.width / 2, y: labelY - 3,
+                'text-anchor': 'middle', 'font-size': '10', fill: '#667085'
+            });
+            setDetailText(hint, section.count + '件');
+            toggle.appendChild(hint);
+            const toggleTarget = createSvgElement('rect', {
+                class: 'deck-detail-trend-pre-hit',
+                x: section.x, y: 0, width: section.width, height: 22,
+                fill: 'transparent'
+            });
+            toggle.appendChild(toggleTarget);
+            function togglePre() {
+                detailTrendPreOpen = !detailTrendPreOpen;
+                if (activeDetailCard) renderDetailStats(activeDetailCard);
+            }
+            toggle.addEventListener('click', togglePre);
+            toggle.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    togglePre();
+                }
+            });
+            svg.appendChild(toggle);
+        }
+        const divider = createSvgElement('line', {
+            class: 'deck-detail-trend-month-line',
+            x1: section.x, x2: section.x, y1: 0, y2: labelY - 18,
+            stroke: '#e3e6ec', 'stroke-dasharray': '3 3',
+            'data-trend-section': section.kind === 'pre' ? 'pre' : monthLabel(section.value),
+            'data-entry-count': section.count, 'data-section-width': section.width
+        });
+        svg.appendChild(divider);
+        if (section.kind === 'month') {
+            const hasPreviousMonth = sections.slice(0, sectionIndex).some(function (item) {
+                return item.kind === 'month';
+            });
+            const label = createSvgElement('text', {
+                class: 'deck-detail-trend-month-label',
+                x: section.x + 3, y: labelY,
+                'font-size': '10', fill: '#667085'
+            });
+            setDetailText(label, !hasPreviousMonth || section.value % 100 === 1 ?
+                monthLabel(section.value) : (section.value % 100) + '月');
+            svg.appendChild(label);
+        }
     });
     let path = '';
     let previous = null;
     let inconsistent = 0;
-    entries.forEach(function (entry, index) {
+    const preSection = sections.find(function (section) { return section.kind === 'pre'; });
+    if (preSection && initialScoreEntry) {
+        const initialY = yForScore(initialScoreEntry.score);
+        path += ' M' + preSection.x + ',' + initialY +
+            ' H' + (preSection.x + preSection.width);
+    }
+    mergedEntries.forEach(function (entry) {
         if (entry.type === 'event') return;
-        const x = coords[index].x;
+        const coord = coords.get(entry);
+        if (!coord) return;
+        const x = coord.x;
         const before = entry.type === 'change' ? entry.score - entry.delta : entry.score;
         if (previous === null || Math.abs(previous - before) > 1e-9) {
             if (previous !== null) inconsistent++;
@@ -1287,7 +1494,7 @@ function renderDetailStats(card) {
         } else {
             path += ' H' + x;
         }
-        if (entry.type === 'change') path += ' V' + coords[index].y;
+        if (entry.type === 'change') path += ' V' + coord.y;
         previous = entry.score;
     });
     if (inconsistent) messages.push(inconsistent + ' 處分數紀錄不連續，走勢線已中斷。');
@@ -1299,15 +1506,29 @@ function renderDetailStats(card) {
         'stroke-width': '2'
     });
     svg.appendChild(line);
-    entries.forEach(function (entry, index) {
-        const x = coords[index].x;
-        const y = coords[index].y;
+    const trendDetail = document.createElement('p');
+    trendDetail.className = 'deck-detail-trend-detail';
+    trendDetail.hidden = true;
+    trendDetail.setAttribute('aria-live', 'polite');
+    if (detailTrendPreOpen && preEntries.length) {
+        setDetailText(trendDetail, preEntries.map(function (entry) {
+            return entry.row['日期'] + '　事件　' + entry.row['標題'];
+        }).join('\n'));
+        trendDetail.hidden = false;
+    }
+    mergedEntries.forEach(function (entry) {
+        const coord = coords.get(entry);
+        if (!coord) return;
+        const x = coord.x;
+        const y = coord.y;
+        const members = entry.members || [entry];
         const group = createSvgElement('g');
         const title = createSvgElement('title');
-        setDetailText(title, entry.row['日期'] + '　' + (entry.type === 'game' ?
+        const titleText = entry.row['日期'] + '　' + (entry.type === 'game' ?
             entry.score + '分　' + (entry.row['名次'] || '參賽') :
             (entry.type === 'event' ? '事件　' + entry.row['標題'] :
-                entry.row['標題'] + '　分數：' + entry.score)));
+                entry.row['標題'] + '　分數：' + entry.score));
+        setDetailText(title, titleText + (members.length > 1 ? '　共 ' + members.length + ' 副' : ''));
         group.appendChild(title);
         if (entry.type === 'game') {
             if (entry.row['名次']) {
@@ -1330,6 +1551,21 @@ function renderDetailStats(card) {
                     cx: x, cy: y, r: '6', class: 'is-participated'
                 });
                 group.appendChild(circle);
+            }
+            if (members.length > 1) {
+                members.slice().sort(function (a, b) {
+                    return resultLevel(b.row) - resultLevel(a.row);
+                }).forEach(function (member, index) {
+                    const level = resultLevel(member.row);
+                    const dot = createSvgElement('circle', {
+                        class: 'deck-detail-trend-combined-dot ' +
+                            (level === 2 ? 'is-champion' : (level === 1 ? 'is-placed' : 'is-participated')),
+                        cx: x + (index - (members.length - 1) / 2) * 8,
+                        cy: y + 14,
+                        r: '3'
+                    });
+                    group.appendChild(dot);
+                });
             }
         } else if (entry.type === 'event') {
             const diamond = createSvgElement('polygon', {
@@ -1371,25 +1607,50 @@ function renderDetailStats(card) {
             setDetailText(label, entry.delta === 0 ? '±0' : (entry.delta > 0 ? '+' : '') + entry.delta);
             group.appendChild(label);
         }
+        const hitTarget = createSvgElement('rect', {
+            class: 'deck-detail-trend-hit-target',
+            x: x - 14, y: y - 14, width: '28', height: '32',
+            fill: 'transparent'
+        });
+        group.append(hitTarget);
+        group.setAttribute('tabindex', '0');
+        group.setAttribute('role', 'button');
+        group.setAttribute('focusable', 'true');
+        group.setAttribute('aria-label', title.textContent + '，顯示明細');
+        function showEntryDetail() {
+            if (members.length > 1) {
+                setDetailText(trendDetail, entry.row['日期'] + '　' +
+                    (entry.row['賽事'] || '同日賽事') + '　' + entry.score + '分\n' +
+                    members.map(function (member) {
+                        return (member.row['名次'] || '參賽') +
+                            (member.row['選手(隊伍)'] ? '：' + member.row['選手(隊伍)'] : '');
+                    }).join('、'));
+            } else {
+                setDetailText(trendDetail, titleText);
+            }
+            trendDetail.hidden = false;
+        }
+        group.addEventListener('click', showEntryDetail);
+        group.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                showEntryDetail();
+            }
+        });
         svg.appendChild(group);
     });
-    const labels = [[2, labelY, '舊'], [width - 16, labelY, '新']];
-    labels.forEach(function (label) {
-        const text = createSvgElement('text', {
-            x: label[0], y: label[1], 'font-size': '10', fill: '#667085'
-        });
-        setDetailText(text, label[2]);
-        svg.appendChild(text);
-    });
-    chart.appendChild(svg);
+    scroller.appendChild(svg);
+    layout.append(scroller, axis);
+    chart.append(layout, trendDetail);
     messages.forEach(function (text) {
         const message = document.createElement('p');
         setDetailText(message, text);
         chart.appendChild(message);
     });
+    scrollDetailTrendToEnd();
 }
 
-function renderDetailHistory(card) {
+function renderDetailHistory(card, renderTrend = true) {
     const body = document.getElementById('deck-detail-history');
     const status = document.getElementById('deck-detail-source-status');
     const empty = document.getElementById('deck-detail-history-empty');
@@ -1513,7 +1774,7 @@ function renderDetailHistory(card) {
     scroll.hidden = visible.length === 0;
     empty.hidden = visible.length > 0 || loading;
     setDetailText(empty, entries.length ? '沒有符合篩選條件的紀錄。' : '暫無參賽或事件紀錄。');
-    renderDetailStats(card);
+    if (renderTrend) renderDetailStats(card);
 }
 
 function requestDetailSource(key) {
@@ -1611,6 +1872,7 @@ function renderDetailVideos(card) {
 function openDeckDetail(card) {
     const dialog = document.getElementById('deck-detail-dialog');
     activeDetailCard = card;
+    detailTrendPreOpen = false;
     for (let rank = 0; rank <= 10; rank++) dialog.classList.remove(getScoreColorClass(rank));
     const scoreColorClass = getScoreColorClass(card.score);
     if (scoreColorClass) dialog.classList.add(scoreColorClass);
@@ -1645,6 +1907,7 @@ function openDeckDetail(card) {
         lockDetailPageScroll();
         dialog.showModal();
     }
+    renderDetailStats(card);
     requestDetailSource('details');
     requestDetailSource('events');
 }
@@ -1692,7 +1955,7 @@ function setupDeckDetailDialog() {
         dialog.querySelectorAll('[data-detail-filter]').forEach(function (filter) {
             filter.setAttribute('aria-pressed', String(filter === button));
         });
-        renderDetailHistory(activeDetailCard);
+        renderDetailHistory(activeDetailCard, false);
     });
     dialog.addEventListener('close', function () {
         if (!dialog.open) {
