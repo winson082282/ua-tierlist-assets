@@ -1406,7 +1406,7 @@ function renderDetailStats(card) {
         });
         svg.appendChild(gridLine);
     });
-    sections.forEach(function (section, sectionIndex) {
+    sections.forEach(function (section) {
         if (section.kind === 'pre') {
             const background = createSvgElement('rect', {
                 class: 'deck-detail-trend-pre-background',
@@ -1424,13 +1424,13 @@ function renderDetailStats(card) {
                 x: section.x + section.width / 2, y: 13,
                 'text-anchor': 'middle', 'font-size': '10', fill: '#667085'
             });
-            setDetailText(title, '開站前 ' + (detailTrendPreOpen ? '▾' : '▸'));
+            setDetailText(title, '◂ 開站前');
             toggle.appendChild(title);
             const hint = createSvgElement('text', {
                 x: section.x + section.width / 2, y: labelY - 3,
                 'text-anchor': 'middle', 'font-size': '10', fill: '#667085'
             });
-            setDetailText(hint, section.count + '件');
+            setDetailText(hint, '~ 2026/6月');
             toggle.appendChild(hint);
             const toggleTarget = createSvgElement('rect', {
                 class: 'deck-detail-trend-pre-hit',
@@ -1460,16 +1460,12 @@ function renderDetailStats(card) {
         });
         svg.appendChild(divider);
         if (section.kind === 'month') {
-            const hasPreviousMonth = sections.slice(0, sectionIndex).some(function (item) {
-                return item.kind === 'month';
-            });
             const label = createSvgElement('text', {
                 class: 'deck-detail-trend-month-label',
                 x: section.x + 3, y: labelY,
                 'font-size': '10', fill: '#667085'
             });
-            setDetailText(label, !hasPreviousMonth || section.value % 100 === 1 ?
-                monthLabel(section.value) : (section.value % 100) + '月');
+            setDetailText(label, (section.value % 100) + '月');
             svg.appendChild(label);
         }
     });
@@ -1616,19 +1612,48 @@ function renderDetailStats(card) {
         group.setAttribute('tabindex', '0');
         group.setAttribute('role', 'button');
         group.setAttribute('focusable', 'true');
-        group.setAttribute('aria-label', title.textContent + '，顯示明細');
+        group.setAttribute('aria-label', title.textContent + '，前往時間軸紀錄');
         function showEntryDetail() {
-            if (members.length > 1) {
-                setDetailText(trendDetail, entry.row['日期'] + '　' +
-                    (entry.row['賽事'] || '同日賽事') + '　' + entry.score + '分\n' +
-                    members.map(function (member) {
-                        return (member.row['名次'] || '參賽') +
-                            (member.row['選手(隊伍)'] ? '：' + member.row['選手(隊伍)'] : '');
-                    }).join('、'));
-            } else {
-                setDetailText(trendDetail, titleText);
+            const source = entry.type === 'game' ? 'details' : 'events';
+            const indices = new Set(members.map(function (member) { return String(member.index); }));
+            const history = document.getElementById('deck-detail-history');
+            function matchingItems() {
+                return Array.from(history.children).filter(function (item) {
+                    return item.dataset.detailSource === source && indices.has(item.dataset.detailIndex);
+                });
             }
-            trendDetail.hidden = false;
+            let items = matchingItems();
+            if (items.length < members.length && detailHistoryFilter !== 'all') {
+                detailHistoryFilter = 'all';
+                document.querySelectorAll('[data-detail-filter]').forEach(function (button) {
+                    button.setAttribute('aria-pressed', String(button.dataset.detailFilter === 'all'));
+                });
+                renderDetailHistory(card, false);
+                items = matchingItems();
+            }
+            if (items.length !== members.length) {
+                setDetailText(trendDetail, '找不到對應的時間軸紀錄。');
+                trendDetail.hidden = false;
+                console.error('找不到對應的時間軸紀錄：', source, Array.from(indices));
+                return;
+            }
+            history.querySelectorAll('.is-trend-highlight').forEach(function (item) {
+                item.classList.remove('is-trend-highlight');
+            });
+            items.forEach(function (item) {
+                void item.offsetWidth;
+                item.classList.add('is-trend-highlight');
+            });
+            const timeline = document.querySelector('.deck-detail-timeline-scroll');
+            const detailBody = document.querySelector('.deck-detail-body');
+            let targetRect = items[0].getBoundingClientRect();
+            const timelineRect = timeline.getBoundingClientRect();
+            timeline.scrollTop += targetRect.top - timelineRect.top -
+                (timeline.clientHeight - targetRect.height) / 2;
+            targetRect = items[0].getBoundingClientRect();
+            const bodyRect = detailBody.getBoundingClientRect();
+            detailBody.scrollTop += targetRect.top - bodyRect.top -
+                (detailBody.clientHeight - targetRect.height) / 2;
         }
         group.addEventListener('click', showEntryDetail);
         group.addEventListener('keydown', function (event) {
@@ -1683,9 +1708,27 @@ function renderDetailHistory(card, renderTrend = true) {
         });
     });
 
+    const tournamentOrder = new Map();
+    const rankOrder = new Map([
+        ['冠軍', 0], ['亞軍', 1], ['季軍', 2], ['殿軍', 3], ['四強', 4], ['參賽', 5]
+    ]);
+    entries.forEach(function (entry) {
+        if (entry.type !== 'details') return;
+        const key = JSON.stringify([entry.row.dateKey, decodeDisplayText(entry.row['賽事'])]);
+        if (!tournamentOrder.has(key)) tournamentOrder.set(key, entry.index);
+        entry.tournamentOrder = tournamentOrder.get(key);
+        entry.rankOrder = rankOrder.get(decodeDisplayText(entry.row['名次'])) ?? 5;
+    });
     entries.sort(function (a, b) {
-        return b.row.dateKey - a.row.dateKey ||
-            (a.type === b.type ? a.index - b.index : (a.type === 'events' ? -1 : 1));
+        const dateOrder = b.row.dateKey - a.row.dateKey;
+        if (dateOrder) return dateOrder;
+        if (a.type !== b.type) return a.type === 'details' ? -1 : 1;
+        if (a.type === 'details') {
+            return a.tournamentOrder - b.tournamentOrder ||
+                a.rankOrder - b.rankOrder ||
+                a.index - b.index;
+        }
+        return a.index - b.index;
     });
     const filterCounts = {
         tournaments: entries.filter(function (entry) { return entry.type === 'details'; }).length,
@@ -1706,6 +1749,13 @@ function renderDetailHistory(card, renderTrend = true) {
     });
     visible.forEach(function (entry) {
         const item = document.createElement('li');
+        item.dataset.detailSource = entry.type;
+        item.dataset.detailIndex = entry.index;
+        item.addEventListener('animationend', function (event) {
+            if (event.target === item && event.animationName.indexOf('deck-detail-history-highlight') === 0) {
+                item.classList.remove('is-trend-highlight');
+            }
+        });
         const date = document.createElement('time');
         setDetailText(date, entry.row['日期']);
         item.appendChild(date);
