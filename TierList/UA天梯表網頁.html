@@ -311,10 +311,18 @@
               </div>
               <span class="deck-detail-temperature-tag" id="deck-detail-temperature-tag"></span>
             </div>
-            <div class="deck-detail-performance-counts">
-              <div><strong id="deck-detail-participations"></strong><span>參賽</span></div>
-              <div><strong id="deck-detail-placements"></strong><span>上位</span></div>
-              <div><strong id="deck-detail-champions"></strong><span>冠軍</span></div>
+            <div class="deck-detail-performance-results">
+              <div class="deck-detail-performance-counts">
+                <div><strong id="deck-detail-participations"></strong><span>參賽</span></div>
+                <div><strong id="deck-detail-placements"></strong><span>上位</span></div>
+                <div><strong id="deck-detail-champions"></strong><span>冠軍</span></div>
+              </div>
+              <section id="deck-detail-honors" class="deck-detail-honors" aria-labelledby="deck-detail-honors-title" hidden>
+                <h4 id="deck-detail-honors-title">榮譽榜</h4>
+                <div id="deck-detail-honors-scroll" class="deck-detail-honors-scroll" role="region" aria-label="榮譽榜，可左右捲動" tabindex="0">
+                  <ol id="deck-detail-honors-list" class="deck-detail-honors-list"></ol>
+                </div>
+              </section>
             </div>
           </div>
           <p id="deck-detail-stats-summary" class="deck-detail-stats-summary" aria-live="polite"></p>

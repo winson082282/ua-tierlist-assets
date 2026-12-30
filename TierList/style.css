@@ -1132,6 +1132,10 @@ html.deck-detail-open body {
     text-align: center;
 }
 
+.deck-detail-performance-results {
+    min-width: 0;
+}
+
 .deck-detail-performance-counts {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1164,6 +1168,83 @@ html.deck-detail-open body {
     margin-top: 3px;
     color: #667085;
     font-size: 12px;
+}
+
+.deck-detail-honors {
+    margin-top: 12px;
+}
+
+.deck-detail-honors h4 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    text-align: left;
+}
+
+.deck-detail-honors-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+
+.deck-detail-honors-list {
+    display: flex;
+    gap: 8px;
+    width: max-content;
+    margin: 0;
+    padding: 0 0 6px;
+    list-style: none;
+}
+
+.deck-detail-honor {
+    width: 160px;
+    padding: 8px;
+    border-top: 4px solid var(--deck-detail-placed);
+    border-radius: 10px;
+    background: #eaf2ff;
+    color: #1d4f9c;
+}
+
+.deck-detail-honor.is-champion {
+    border-top-color: var(--deck-detail-champion);
+    background: #fff3d1;
+    color: #8a5a00;
+}
+
+.deck-detail-honor-person {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.deck-detail-honor-icon {
+    flex: none;
+    font-size: 22px;
+}
+
+.deck-detail-honor-names {
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.deck-detail-honor-name,
+.deck-detail-honor-team {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.deck-detail-honor-name {
+    font-size: var(--honor-name-size);
+}
+
+.deck-detail-honor-team,
+.deck-detail-honor-result {
+    font-size: 12px;
+}
+
+.deck-detail-honor-result {
+    display: block;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
 }
 
 .deck-detail-ring {

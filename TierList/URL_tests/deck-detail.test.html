@@ -248,10 +248,81 @@
         ]);
         d.querySelector('[data-deck-id="AOT-Y02"] img').click();
         assert(dialog.open && d.getElementById('deck-detail-title').textContent === '測試牌組', 'View click displays the deck name');
+        assert(d.getElementById('deck-detail-honors').hidden, 'Honor board is hidden while details load');
         await waitFor(function () { return d.getElementById('deck-detail-source-status').textContent.includes('載入失敗'); }, 'source failure');
+        assert(d.getElementById('deck-detail-honors').hidden, 'Honor board is hidden when details fail to load');
         assert(d.getElementById('deck-detail-history').textContent.includes('系列事件'), 'Other source survives failure');
         d.querySelector('#deck-detail-source-status button').click();
         await waitFor(function () { return d.querySelectorAll('#deck-detail-history li').length === 7; }, 'retry');
+        const savedHonorDetails = sources.details.rows;
+        const honorSample = savedHonorDetails.find(function (row) { return row['牌組ID'] === first.id; });
+        sources.details.rows = [
+            ['2026/1/1', '冠軍', '雙牌組盲抽賽', '小明(水鬼一隊)'],
+            ['2026/2/1', '亞軍', '三對三團體賽', '阿華（超過七個字的隊伍名稱）'],
+            ['2026/3/1', '季軍', '其他', '一個非常非常非常長的選手名稱'],
+            ['2026/4/1', '殿軍', '其他', '沒有隊伍'],
+            ['2026/5/1', '四強', '其他', 'A&amp;B'],
+            ['2026/6/1', '冠軍', '其他', '<b>選手</b>'],
+            ['2026/7/1', '參賽', '其他', '不顯示'],
+            ['2026/8/1', '未知名次', '其他', '未知'],
+            ['2026/9/1', '冠軍', '其他', '其他牌組']
+        ].map(function (values, index) {
+            return Object.assign({}, honorSample, {
+                '牌組ID': index === 8 ? second.id : first.id,
+                '日期': values[0], dateKey: w.detailDateKey(values[0]),
+                '名次': values[1], '賽事種類': values[2], '選手(隊伍)': values[3]
+            });
+        });
+        w.renderDetailHistory(first, false);
+        await new Promise(function (resolve) { w.requestAnimationFrame(resolve); });
+        const honorBoard = d.getElementById('deck-detail-honors');
+        const honorScroll = d.getElementById('deck-detail-honors-scroll');
+        const honors = Array.from(d.querySelectorAll('#deck-detail-honors-list > li'));
+        assert(!honorBoard.hidden && honors.length === 6 &&
+            honors[0].textContent.includes('小明') && honors[5].textContent.includes('<b>選手</b>') &&
+            !honors[5].querySelector('b'),
+            'All matching placements are ordered oldest to newest without interpreting player markup');
+        assert(honors[0].classList.contains('is-champion') &&
+            !honors[1].classList.contains('is-champion') &&
+            honors[0].textContent.includes('雙牌組') && honors[1].textContent.includes('三對三') &&
+            honors[2].textContent.includes('店賽'),
+            'Champion styling and tournament abbreviations match the source data');
+        assert(honors[0].querySelector('.deck-detail-honor-team').textContent === '水鬼一隊' &&
+            honors[1].querySelector('.deck-detail-honor-team').textContent === '超過七個字的隊...' &&
+            !honors[3].querySelector('.deck-detail-honor-team') &&
+            honors[4].querySelector('.deck-detail-honor-name').textContent === 'A&B' &&
+            parseFloat(honors[2].querySelector('.deck-detail-honor-name').style.getPropertyValue('--honor-name-size')) === 12,
+            'Names and teams are decoded, split, shortened and sized correctly');
+        assert(honorScroll.scrollWidth > honorScroll.clientWidth &&
+            Math.abs(honorScroll.scrollLeft - (honorScroll.scrollWidth - honorScroll.clientWidth)) <= 1,
+            'Honor board initially scrolls to the newest card');
+        honorScroll.scrollLeft = 0;
+        d.querySelector('[data-detail-filter="events"]').click();
+        await new Promise(function (resolve) { w.requestAnimationFrame(resolve); });
+        assert(honorScroll.scrollLeft === 0 && d.querySelectorAll('#deck-detail-honors-list > li').length === 6,
+            'History filtering does not change the board or reset its scroll position');
+        d.querySelector('[data-detail-filter="all"]').click();
+        const honorRows = sources.details.rows;
+        sources.details.rows = [
+            Object.assign({}, honorRows[0], { '名次': '亞軍', '選手(隊伍)': '同日亞軍' }),
+            Object.assign({}, honorRows[0], { '名次': '冠軍', '選手(隊伍)': '同日冠軍' })
+        ];
+        w.renderDetailHistory(first, false);
+        const sameDayHonors = d.querySelectorAll('#deck-detail-honors-list > li');
+        assert(sameDayHonors[0].textContent.includes('同日亞軍') &&
+            sameDayHonors[1].textContent.includes('同日冠軍'),
+            'Same-day honors follow the existing timeline order from right to left');
+        sources.details.rows = honorRows;
+        w.openDeckDetail(second);
+        assert(d.querySelectorAll('#deck-detail-honors-list > li').length === 1,
+            'Switching decks replaces the honor board');
+        sources.details.rows = [];
+        w.renderDetailHistory(second, false);
+        assert(honorBoard.hidden && !d.querySelector('#deck-detail-honors-list > li'),
+            'An empty board is entirely hidden');
+        sources.details.rows = savedHonorDetails;
+        w.openDeckDetail(first);
+        await new Promise(function (resolve) { w.requestAnimationFrame(resolve); });
         const rows = Array.from(d.querySelectorAll('#deck-detail-history li'));
         assert(rows[0].textContent.includes('系列事件') && rows[1].textContent.includes('測試賽') &&
             rows[3].textContent.includes('分數異動'),
@@ -1112,11 +1183,12 @@
         dialog.close();
         w.openDeckDetail(first);
         w.openDeckDetail(second);
+        assert(honorBoard.hidden, 'Switching decks while details load clears the previous honor board');
         pending.details(new w.Response(details, { status: 200 }));
         pending.events(new w.Response(events, { status: 200 }));
         await waitFor(function () { return d.getElementById('deck-detail-history').textContent.includes('另一場'); }, 'pending source and reopened dialog');
         assert(dialog.open && d.getElementById('deck-detail-title').textContent === '另一個牌組' &&
-            !d.getElementById('deck-detail-history').textContent.includes('測試賽'),
+            !d.getElementById('deck-detail-history').textContent.includes('測試賽') && honorBoard.hidden,
             'Reopening and switching while loading preserves the active deck');
         d.getElementById('deck-detail-close').click();
         d.querySelector('input[name="selection-mode"][value="draw"]').click();

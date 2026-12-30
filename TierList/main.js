@@ -34,6 +34,7 @@ let seriesNames = new Map();
 let activeDetailCard = null;
 let detailPageScrollPosition = null;
 let detailHistoryFilter = 'all';
+let detailHonorsSignature = null;
 let detailTrendPreOpen = false;
 let appearanceStatistics = { count: 0, max: null, mean: null, byId: new Map() };
 let seriesColorAppearanceStatistics = new Map();
@@ -1675,6 +1676,71 @@ function renderDetailStats(card) {
     scrollDetailTrendToEnd();
 }
 
+function renderDetailHonors(card, entries) {
+    const section = document.getElementById('deck-detail-honors');
+    const list = document.getElementById('deck-detail-honors-list');
+    const scroll = document.getElementById('deck-detail-honors-scroll');
+    const ranks = new Set(['冠軍', '亞軍', '季軍', '殿軍', '四強']);
+    const honors = entries.filter(function (entry) {
+        return entry.type === 'details' && ranks.has(decodeDisplayText(entry.row['名次']));
+    }).reverse();
+    const signature = JSON.stringify([card.id, honors.map(function (entry) {
+        const row = entry.row;
+        return [row['日期'], row['賽事種類'], row['選手(隊伍)'], row['名次']];
+    })]);
+    if (signature === detailHonorsSignature) return;
+    detailHonorsSignature = signature;
+    list.replaceChildren();
+    section.hidden = honors.length === 0;
+    if (!honors.length) return;
+
+    honors.forEach(function (entry) {
+        const row = entry.row;
+        const rank = decodeDisplayText(row['名次']);
+        const person = decodeDisplayText(row['選手(隊伍)']).trim();
+        const match = /^(.*?)\s*(?:\(([^()]*)\)|（([^（）]*)）)\s*$/.exec(person);
+        const player = (match ? match[1].trim() : person) || '—';
+        const team = match ? (match[2] || match[3] || '').trim() : '';
+        const kind = decodeDisplayText(row['賽事種類']);
+        const kindLabel = kind === '雙牌組盲抽賽' ? '雙牌組' :
+            (kind === '三對三團體賽' ? '三對三' : '店賽');
+        const item = document.createElement('li');
+        item.className = 'deck-detail-honor' + (rank === '冠軍' ? ' is-champion' : '');
+        const personGroup = document.createElement('div');
+        personGroup.className = 'deck-detail-honor-person';
+        const icon = document.createElement('span');
+        icon.className = 'deck-detail-honor-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = rank === '冠軍' ? '🏆' : '✦';
+        const names = document.createElement('div');
+        names.className = 'deck-detail-honor-names';
+        const name = document.createElement('strong');
+        name.className = 'deck-detail-honor-name';
+        name.style.setProperty('--honor-name-size',
+            Math.max(12, 16 - Math.max(0, Array.from(player).length - 6) * 0.5) + 'px');
+        name.textContent = player;
+        names.appendChild(name);
+        if (team) {
+            const teamElement = document.createElement('span');
+            teamElement.className = 'deck-detail-honor-team';
+            const characters = Array.from(team);
+            teamElement.textContent = characters.length > 7 ? characters.slice(0, 7).join('') + '...' : team;
+            names.appendChild(teamElement);
+        }
+        personGroup.append(icon, names);
+        const result = document.createElement('span');
+        result.className = 'deck-detail-honor-result';
+        result.textContent = rank + '・' + decodeDisplayText(row['日期']) + ' ' + kindLabel;
+        item.append(personGroup, result);
+        list.appendChild(item);
+    });
+    requestAnimationFrame(function () {
+        if (activeDetailCard === card && detailHonorsSignature === signature) {
+            scroll.scrollLeft = scroll.scrollWidth;
+        }
+    });
+}
+
 function renderDetailHistory(card, renderTrend = true) {
     const body = document.getElementById('deck-detail-history');
     const status = document.getElementById('deck-detail-source-status');
@@ -1730,6 +1796,7 @@ function renderDetailHistory(card, renderTrend = true) {
         }
         return a.index - b.index;
     });
+    renderDetailHonors(card, entries);
     const filterCounts = {
         tournaments: entries.filter(function (entry) { return entry.type === 'details'; }).length,
         placed: entries.filter(function (entry) { return entry.type === 'details' && entry.row['名次']; }).length,
@@ -1922,6 +1989,7 @@ function renderDetailVideos(card) {
 function openDeckDetail(card) {
     const dialog = document.getElementById('deck-detail-dialog');
     activeDetailCard = card;
+    detailHonorsSignature = null;
     detailTrendPreOpen = false;
     for (let rank = 0; rank <= 10; rank++) dialog.classList.remove(getScoreColorClass(rank));
     const scoreColorClass = getScoreColorClass(card.score);
