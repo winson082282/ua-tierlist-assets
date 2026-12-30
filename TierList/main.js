@@ -35,7 +35,6 @@ let activeDetailCard = null;
 let detailPageScrollPosition = null;
 let detailHistoryFilter = 'all';
 let detailHonorsSignature = null;
-let detailTrendPreOpen = false;
 let appearanceStatistics = { count: 0, max: null, mean: null, byId: new Map() };
 let seriesColorAppearanceStatistics = new Map();
 const detailSources = {
@@ -1415,46 +1414,22 @@ function renderDetailStats(card) {
                 rx: '6', fill: '#f3f4f6'
             });
             svg.appendChild(background);
-            const toggle = createSvgElement('g', {
-                class: 'deck-detail-trend-pre-toggle',
-                tabindex: '0', role: 'button', focusable: 'true',
-                'aria-label': '開站前，' + (detailTrendPreOpen ? '收合' : '展開') + ' ' +
-                    section.count + ' 筆事件'
-            });
-            const title = createSvgElement('text', {
+            const preLabel = createSvgElement('text', {
                 x: section.x + section.width / 2, y: 13,
                 'text-anchor': 'middle', 'font-size': '10', fill: '#667085'
             });
-            setDetailText(title, '◂ 開站前');
-            toggle.appendChild(title);
-            const hint = createSvgElement('text', {
+            setDetailText(preLabel, '◂ 開站前');
+            svg.appendChild(preLabel);
+            const preDateLabel = createSvgElement('text', {
                 x: section.x + section.width / 2, y: labelY - 3,
                 'text-anchor': 'middle', 'font-size': '10', fill: '#667085'
             });
-            setDetailText(hint, '~ 2026/6月');
-            toggle.appendChild(hint);
-            const toggleTarget = createSvgElement('rect', {
-                class: 'deck-detail-trend-pre-hit',
-                x: section.x, y: 0, width: section.width, height: 22,
-                fill: 'transparent'
-            });
-            toggle.appendChild(toggleTarget);
-            function togglePre() {
-                detailTrendPreOpen = !detailTrendPreOpen;
-                if (activeDetailCard) renderDetailStats(activeDetailCard);
-            }
-            toggle.addEventListener('click', togglePre);
-            toggle.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    togglePre();
-                }
-            });
-            svg.appendChild(toggle);
+            setDetailText(preDateLabel, '~ 2026/7月');
+            svg.appendChild(preDateLabel);
         }
         const divider = createSvgElement('line', {
             class: 'deck-detail-trend-month-line',
-            x1: section.x, x2: section.x, y1: 0, y2: labelY - 18,
+            x1: section.x, x2: section.x, y1: 0, y2: labelY - 5,
             stroke: '#e3e6ec', 'stroke-dasharray': '3 3',
             'data-trend-section': section.kind === 'pre' ? 'pre' : monthLabel(section.value),
             'data-entry-count': section.count, 'data-section-width': section.width
@@ -1507,12 +1482,6 @@ function renderDetailStats(card) {
     trendDetail.className = 'deck-detail-trend-detail';
     trendDetail.hidden = true;
     trendDetail.setAttribute('aria-live', 'polite');
-    if (detailTrendPreOpen && preEntries.length) {
-        setDetailText(trendDetail, preEntries.map(function (entry) {
-            return entry.row['日期'] + '　事件　' + entry.row['標題'];
-        }).join('\n'));
-        trendDetail.hidden = false;
-    }
     mergedEntries.forEach(function (entry) {
         const coord = coords.get(entry);
         if (!coord) return;
@@ -1990,7 +1959,6 @@ function openDeckDetail(card) {
     const dialog = document.getElementById('deck-detail-dialog');
     activeDetailCard = card;
     detailHonorsSignature = null;
-    detailTrendPreOpen = false;
     for (let rank = 0; rank <= 10; rank++) dialog.classList.remove(getScoreColorClass(rank));
     const scoreColorClass = getScoreColorClass(card.score);
     if (scoreColorClass) dialog.classList.add(scoreColorClass);

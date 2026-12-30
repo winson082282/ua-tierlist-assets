@@ -806,7 +806,6 @@
         ];
         sources.details.rows[0].dateKey = w.detailDateKey('2026/7/1');
         sources.events.rows = preEventRows;
-        w.eval('detailTrendPreOpen = false');
         w.renderDetailHistory(first);
         const preDivider = d.querySelector('[data-trend-section="pre"]');
         const septemberDivider = d.querySelector('[data-trend-section="2026/9月"]');
@@ -814,10 +813,14 @@
         const monthPlot = d.querySelector('.deck-detail-chart-plot');
         const chartScroller = d.querySelector('.deck-detail-chart-scroll');
         const chartAxis = d.querySelector('.deck-detail-chart-axis');
-        assert(monthPlot.querySelector('.deck-detail-trend-pre-toggle').textContent.includes('~ 2026/6月') &&
+        const preLabels = Array.from(monthPlot.querySelectorAll('text'))
+            .map(function (label) { return label.textContent; });
+        assert(monthPlot.querySelector('.deck-detail-trend-pre-background') &&
+            !monthPlot.querySelector('.deck-detail-trend-pre-toggle') &&
+            preLabels.includes('◂ 開站前') && preLabels.includes('~ 2026/7月') &&
             Array.from(monthPlot.querySelectorAll('.deck-detail-trend-month-label'))
                 .map(function (label) { return label.textContent; }).join(',') === '7月,8月,9月,10月,11月,12月,1月',
-            'Pre-launch and monthly labels use the fixed display formats across years');
+            'Pre-launch labels and shading remain without a toggle, alongside fixed monthly labels');
         assert(preDivider && preDivider.getAttribute('data-entry-count') === '3' &&
             septemberDivider.getAttribute('data-entry-count') === '10' &&
             augustDivider.getAttribute('data-entry-count') === '0' &&
@@ -861,24 +864,10 @@
         chartScroller.scrollLeft = 0;
         assert(Math.abs(chartAxis.getBoundingClientRect().left - axisLeft) < 0.1,
             'Frozen Y axis does not move when trend content scrolls');
-        const preWidthBeforeExpand = preDivider.getAttribute('data-section-width');
-        d.querySelector('.deck-detail-trend-pre-toggle').dispatchEvent(new w.Event('click', { bubbles: true }));
-        const expandedPreToggle = d.querySelector('.deck-detail-trend-pre-toggle');
-        const expandedPreDivider = d.querySelector('[data-trend-section="pre"]');
-        assert(expandedPreToggle.getAttribute('aria-label').includes('收合') &&
-            d.querySelectorAll('.deck-detail-chart-plot .deck-detail-trend-event-point').length === 14 &&
-            !d.querySelector('.deck-detail-trend-detail').hidden &&
-            d.querySelector('.deck-detail-trend-detail').textContent.includes('開站前事件 30') &&
-            expandedPreDivider.getAttribute('data-entry-count') === '3' &&
-            expandedPreDivider.getAttribute('data-section-width') === preWidthBeforeExpand,
-            'Expanding pre-launch preserves event icons and reveals the full pre-launch event list');
-        const restoredTrendPlot = d.querySelector('.deck-detail-chart-plot');
-        await waitFor(function () {
-            const scroller = d.querySelector('.deck-detail-chart-scroll');
-            return scroller && Math.abs(scroller.scrollLeft - (scroller.scrollWidth - scroller.clientWidth)) < 1;
-        }, 'expanded trend returns to rightmost position');
-        assert(restoredTrendPlot === d.querySelector('.deck-detail-chart-plot'),
-            'The expanded pre-launch chart remains rendered');
+        assert(d.querySelectorAll('.deck-detail-chart-plot .deck-detail-trend-event-point').length === 14 &&
+            d.querySelector('.deck-detail-trend-detail').hidden &&
+            !d.querySelector('.deck-detail-trend-detail').textContent.includes('開站前事件'),
+            'Pre-launch events remain on the chart without showing a separate event list');
 
         sources.details.rows = [
             Object.assign({}, savedTrendDetails[0], { '歷史分數': '3' }),
