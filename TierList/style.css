@@ -1460,6 +1460,91 @@ html.deck-detail-open body {
     transform: translateX(-50%);
 }
 
+.deck-detail-series-colors {
+    margin-top: 14px;
+}
+
+.deck-detail-series-colors-heading {
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.deck-detail-series-colors-bar {
+    display: flex;
+    height: 12px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: #e3e6ec;
+}
+
+.deck-detail-series-colors-bar.is-empty {
+    background: #c7cbd1;
+}
+
+.deck-detail-series-colors-segment {
+    flex: 0 0 auto;
+    height: 100%;
+}
+
+.deck-detail-series-colors-segment.ua-yellow,
+.deck-detail-series-colors-legend-item i.ua-yellow {
+    background: var(--color-yellow);
+}
+
+.deck-detail-series-colors-segment.ua-blue,
+.deck-detail-series-colors-legend-item i.ua-blue {
+    background: var(--color-blue);
+}
+
+.deck-detail-series-colors-segment.ua-purple,
+.deck-detail-series-colors-legend-item i.ua-purple {
+    background: var(--color-purple);
+}
+
+.deck-detail-series-colors-segment.ua-green,
+.deck-detail-series-colors-legend-item i.ua-green {
+    background: var(--color-green);
+}
+
+.deck-detail-series-colors-segment.ua-red,
+.deck-detail-series-colors-legend-item i.ua-red {
+    background: var(--color-red);
+}
+
+.deck-detail-series-colors-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 6px;
+    color: #667085;
+    font-size: 12px;
+}
+
+.deck-detail-series-colors-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.deck-detail-series-colors-legend-item > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.deck-detail-series-colors-legend-item i {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.deck-detail-series-colors-empty {
+    margin-top: 5px;
+}
+
 .deck-detail-appearance p {
     margin: 6px 0 0;
     color: #667085;

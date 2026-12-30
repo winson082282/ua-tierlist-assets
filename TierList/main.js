@@ -35,6 +35,7 @@ let activeDetailCard = null;
 let detailPageScrollPosition = null;
 let detailHistoryFilter = 'all';
 let appearanceStatistics = { count: 0, max: null, mean: null, byId: new Map() };
+let seriesColorAppearanceStatistics = new Map();
 const detailSources = {
     details: { label: '參賽明細', url: DECK_DETAILS_URL, columns: ['牌組ID', '日期', '賽事種類', '賽事', '選手(隊伍)', '歷史分數', '名次', '混合牌組'], rows: null, promise: null, error: null },
     events: { label: '事件', url: DECK_EVENTS_URL, columns: ['日期', '事件類型', '範圍', '代碼', '標題', '新分'], rows: null, promise: null, error: null }
@@ -637,6 +638,7 @@ async function loadCardsFromSheet() {
         });
     }
     appearanceStatistics = calculateAppearanceStatistics(cards);
+    seriesColorAppearanceStatistics = calculateSeriesColorAppearanceStatistics(cards);
     return cards;
 }
 
@@ -915,6 +917,115 @@ function calculateAppearanceStatistics(cards) {
     };
 }
 
+function calculateSeriesColorAppearanceStatistics(cards) {
+    const statistics = new Map();
+
+    cards.forEach(function (card) {
+        const raw = card.statistics && card.statistics[0];
+        const text = raw == null ? '' : String(decodeDisplayText(raw)).trim();
+        if (!text || !/^\d+$/.test(text)) return;
+
+        const count = Number(text);
+        if (!Number.isSafeInteger(count) || !card.series || !card.color) return;
+
+        const series = String(card.series).trim();
+        const color = String(card.color).trim();
+        if (!series || !color) return;
+
+        let item = statistics.get(series);
+        if (!item) {
+            item = { total: 0, colors: new Map() };
+            statistics.set(series, item);
+        }
+        item.total += count;
+        item.colors.set(color, (item.colors.get(color) || 0) + count);
+    });
+
+    statistics.forEach(function (item) {
+        const colors = new Map();
+        item.colors.forEach(function (count, color) {
+            colors.set(color, {
+                count: count,
+                ratio: item.total > 0 ? count / item.total : null
+            });
+        });
+        item.colors = colors;
+    });
+
+    return statistics;
+}
+
+function formatSeriesColorPercentage(ratio) {
+    const percentage = ratio * 100;
+    return (Math.abs(percentage - Math.round(percentage)) < 0.05
+        ? Math.round(percentage).toFixed(0)
+        : percentage.toFixed(1)) + '%';
+}
+
+function createSeriesColorAppearance(card) {
+    const section = document.createElement('section');
+    section.className = 'deck-detail-series-colors';
+    section.setAttribute('aria-label', '系列顏色出場比例');
+    const heading = document.createElement('div');
+    heading.className = 'deck-detail-series-colors-heading';
+    setDetailText(heading, '系列顏色出場比例');
+    const bar = document.createElement('div');
+    bar.className = 'deck-detail-series-colors-bar';
+    bar.setAttribute('role', 'img');
+    section.append(heading, bar);
+
+    const series = seriesColorAppearanceStatistics.get(card.series);
+    const colors = series && series.total > 0
+        ? Array.from(series.colors.entries())
+            .filter(function (entry) {
+                return entry[1].count > 0 && Number.isFinite(entry[1].ratio);
+            })
+            .sort(function (a, b) {
+                return (colorOrder[a[0]] ?? 999) - (colorOrder[b[0]] ?? 999);
+            })
+        : [];
+
+    if (!colors.length) {
+        bar.classList.add('is-empty');
+        bar.setAttribute('aria-label', '此系列尚無有效參賽資料');
+        const empty = document.createElement('p');
+        empty.className = 'deck-detail-series-colors-empty';
+        setDetailText(empty, '此系列尚無有效參賽資料');
+        section.appendChild(empty);
+        return section;
+    }
+
+    const legend = document.createElement('div');
+    legend.className = 'deck-detail-series-colors-legend';
+    const descriptions = [];
+    colors.forEach(function (entry) {
+        const color = entry[0];
+        const item = entry[1];
+        const percentage = formatSeriesColorPercentage(item.ratio);
+        const label = color + ' ' + percentage + '（' + item.count + '次）';
+        const segment = document.createElement('span');
+        segment.className = 'deck-detail-series-colors-segment ' + (colorMap[color] || '');
+        segment.style.width = item.ratio * 100 + '%';
+        segment.title = label;
+        segment.setAttribute('aria-hidden', 'true');
+        bar.appendChild(segment);
+        descriptions.push(label);
+
+        const legendItem = document.createElement('span');
+        legendItem.className = 'deck-detail-series-colors-legend-item';
+        const swatch = document.createElement('i');
+        swatch.className = (colorMap[color] || '');
+        swatch.setAttribute('aria-hidden', 'true');
+        const legendText = document.createElement('span');
+        setDetailText(legendText, label);
+        legendItem.append(swatch, legendText);
+        legend.appendChild(legendItem);
+    });
+    bar.setAttribute('aria-label', descriptions.join('；'));
+    section.appendChild(legend);
+    return section;
+}
+
 function renderDetailAppearance(card) {
     const container = document.getElementById('deck-detail-appearance');
     container.replaceChildren();
@@ -930,6 +1041,7 @@ function renderDetailAppearance(card) {
     description.className = 'deck-detail-appearance-description';
     setDetailText(description, '全體牌組中的出場比例');
     container.append(heading, current);
+    let colorAppearanceRendered = false;
     if (item) {
         const high = (appearanceStatistics.mean + appearanceStatistics.max) / 2;
         const low = appearanceStatistics.mean / 2;
@@ -981,7 +1093,8 @@ function renderDetailAppearance(card) {
         setDetailText(meanText, appearanceStatistics.mean.toFixed(2) + '%(平均)');
         meanLabel.appendChild(meanText);
         lowerScale.appendChild(meanLabel);
-        container.append(upperScale, bar, lowerScale);
+        container.append(upperScale, bar, lowerScale, createSeriesColorAppearance(card));
+        colorAppearanceRendered = true;
         const ranking = document.createElement('strong');
         ranking.className = 'deck-detail-appearance-ranking';
         setDetailText(ranking, '第 ' + item.rank + ' 名');
@@ -994,6 +1107,7 @@ function renderDetailAppearance(card) {
         setDetailText(population, '共 ' + appearanceStatistics.count + ' 副牌組');
         container.append(ranking, population);
     }
+    if (!colorAppearanceRendered) container.appendChild(createSeriesColorAppearance(card));
     const note = document.createElement('p');
     setDetailText(note, !appearanceStatistics.count ? '全體牌組暫無有效出場率資料。' :
         (!item ? (raw ? '此牌組出場率無效或不在比較資料中。' : '此牌組尚無出場率資料。') :
