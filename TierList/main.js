@@ -1857,8 +1857,16 @@ function renderDetailHistory(card, renderTrend = true) {
                     image.src = mixedCard.src;
                     image.alt = decodeDisplayText('混合牌組 ' + mixedId);
                     image.title = decodeDisplayText('混合牌組 ' + mixedId);
+                    image.className = colorMap[mixedCard.color] || '';
                     image.addEventListener('error', function () { setDetailText(mixed, mixedId); });
-                    mixed.appendChild(image);
+                    const trigger = document.createElement('button');
+                    trigger.type = 'button';
+                    trigger.className = 'deck-detail-mixed-trigger';
+                    trigger.setAttribute('aria-label',
+                        decodeDisplayText('查看混合牌組 ' + mixedCard.name + '（' + mixedId + '）'));
+                    trigger.addEventListener('click', function () { switchDeckDetail(mixedCard); });
+                    trigger.appendChild(image);
+                    mixed.appendChild(trigger);
                 } else {
                     setDetailText(mixed, mixedId);
                 }
@@ -2021,6 +2029,16 @@ function openDeckDetail(card) {
     renderDetailStats(card);
     requestDetailSource('details');
     requestDetailSource('events');
+}
+
+function switchDeckDetail(card) {
+    const dialog = document.getElementById('deck-detail-dialog');
+    if (!dialog.open) {
+        openDeckDetail(card);
+        return;
+    }
+    dialog.addEventListener('close', function () { openDeckDetail(card); }, { once: true });
+    dialog.close();
 }
 
 function lockDetailPageScroll() {

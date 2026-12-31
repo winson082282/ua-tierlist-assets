@@ -442,11 +442,13 @@
         first.statistics[0] = '2';
         assert(rows[2].textContent.includes('A&B') && rows[2].textContent.includes('參賽'),
             'CSV entities decode and empty ranks show participation');
-        assert(rows[6].querySelector('.deck-detail-mixed img').alt.includes('AOT-G02') &&
+        const mixedImage = rows[6].querySelector('.deck-detail-mixed img');
+        const mixedTrigger = rows[6].querySelector('.deck-detail-mixed-trigger');
+        assert(mixedImage.alt.includes('AOT-G02') && mixedImage.classList.contains('ua-green') &&
+            w.getComputedStyle(mixedImage).borderTopWidth === '2px' &&
+            mixedTrigger.tagName === 'BUTTON' && mixedTrigger.getAttribute('aria-label').includes('AOT-G02') &&
             rows[5].querySelector('.deck-detail-mixed').textContent === 'UNKNOWN-ID',
             'Mixed decks display a thumbnail or an identifiable fallback');
-        rows[6].querySelector('.deck-detail-mixed img').dispatchEvent(new w.Event('error'));
-        assert(rows[6].querySelector('.deck-detail-mixed').textContent === 'AOT-G02', 'Failed thumbnail retains its ID');
         const points = Array.from(d.querySelectorAll('#deck-detail-chart circle:not(.deck-detail-trend-combined-dot), ' +
             '#deck-detail-chart .deck-detail-trend-star, #deck-detail-chart .deck-detail-trend-trophy'));
         const pointY = function (point) {
@@ -1247,6 +1249,25 @@
         assert(dialog.open && d.getElementById('deck-detail-title').textContent === '另一個牌組' &&
             !d.getElementById('deck-detail-history').textContent.includes('測試賽') && honorBoard.hidden,
             'Reopening and switching while loading preserves the active deck');
+        w.openDeckDetail(first);
+        await new Promise(function (resolve) { w.requestAnimationFrame(resolve); });
+        const failedMixedContainer = d.querySelector('#deck-detail-history .deck-detail-mixed:has(img)');
+        const failedMixedImage = failedMixedContainer.querySelector('img');
+        failedMixedImage.dispatchEvent(new w.Event('error'));
+        assert(failedMixedContainer.textContent === 'AOT-G02', 'Failed thumbnail retains its ID');
+        w.renderDetailHistory(first, false);
+        const finalMixedTrigger = d.querySelector('#deck-detail-history .deck-detail-mixed-trigger');
+        let mixedCloseObserved = false;
+        dialog.addEventListener('close', function () { mixedCloseObserved = true; }, { once: true });
+        finalMixedTrigger.click();
+        assert(!dialog.open, 'Mixed deck activation closes the current dialog first');
+        await waitFor(function () {
+            return dialog.open && mixedCloseObserved &&
+                d.getElementById('deck-detail-title').textContent === second.name;
+        }, 'mixed deck dialog reopen');
+        assert(dialog.open && d.getElementById('deck-detail-image').classList.contains('ua-green') &&
+            w.eval('activeDetailCard.id') === second.id,
+            'Mixed deck activation reopens the corresponding detail dialog');
         d.getElementById('deck-detail-close').click();
         d.querySelector('input[name="selection-mode"][value="draw"]').click();
         d.querySelector('[data-deck-id="AOT-Y02"] img').click();
