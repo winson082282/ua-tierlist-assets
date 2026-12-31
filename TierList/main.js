@@ -1506,7 +1506,7 @@ function renderDetailStats(card) {
         setDetailText(title, titleText + (members.length > 1 ? '　共 ' + members.length + ' 副' : ''));
         group.appendChild(title);
         if (entry.type === 'game') {
-            if (entry.row['名次']) {
+            if (entry.resultLevel > 0) {
                 const champion = entry.row['名次'] === '\u51a0\u8ecd';
                 const scale = champion ? 0.75 : 0.95;
                 const centerX = 12;
@@ -1523,7 +1523,9 @@ function renderDetailStats(card) {
                 group.appendChild(marker);
             } else {
                 const circle = createSvgElement('circle', {
-                    cx: x, cy: y, r: '6', class: 'is-participated'
+                    cx: x, cy: y, r: '6', class: 'is-participated' +
+                        (members.every(function (member) { return member.row['混合牌組']; }) ?
+                            ' is-mixed-participated' : '')
                 });
                 group.appendChild(circle);
             }
@@ -1534,7 +1536,8 @@ function renderDetailStats(card) {
                     const level = resultLevel(member.row);
                     const dot = createSvgElement('circle', {
                         class: 'deck-detail-trend-combined-dot ' +
-                            (level === 2 ? 'is-champion' : (level === 1 ? 'is-placed' : 'is-participated')),
+                            (level === 2 ? 'is-champion' : (level === 1 ? 'is-placed' :
+                                'is-participated' + (member.row['混合牌組'] ? ' is-mixed-participated' : ''))),
                         cx: x + (index - (members.length - 1) / 2) * 8,
                         cy: y + 14,
                         r: '3'

@@ -1506,6 +1506,12 @@ html.deck-detail-open body {
     border-radius: 50%;
 }
 
+.deck-detail-chart .is-mixed-participated {
+    fill: none;
+    stroke: #929eaf;
+    stroke-width: 2.5;
+}
+
 .deck-detail-legend .deck-detail-legend-champion-icon {
     margin-right: 4px;
     color: var(--deck-detail-champion);
