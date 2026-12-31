@@ -95,10 +95,12 @@
         await Promise.all(requiredImages.concat(optionalBackgrounds.map(waitForOptionalBackgroundImage)));
     }
 
-    // 建立匯出圖片最上方的標題列：QR Code 置左、標題置中、製作日期置右。
+    // 建立匯出圖片最上方的標題列：QR Code 置左、標題置中、日期置右。
     function buildExportHeader(options) {
         const title = (options && options.title) || '';
         const qrText = (options && options.qrText) || '';
+        const dateLabel = (options && options.dateLabel) || '製作日期';
+        const date = (options && options.date) || buildDisplayDate();
 
         if (!window.QRCode) {
             throw createExportError('QR Code 產生元件尚未載入，請檢查網路連線後重新整理。');
@@ -133,7 +135,7 @@
 
         const dateEl = document.createElement('div');
         dateEl.className = 'export-header-date';
-        dateEl.textContent = decodeExportText('製作日期: ' + buildDisplayDate());
+        dateEl.textContent = decodeExportText(dateLabel + ': ' + date);
 
         header.appendChild(qrContainer);
         header.appendChild(titleEl);

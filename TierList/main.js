@@ -30,6 +30,7 @@ const colorOrder = {
 };
 
 let allCards = []; // 儲存所有牌組資料
+let latestScoreEffectiveDate = '';
 let seriesNames = new Map();
 let activeDetailCard = null;
 let detailPageScrollPosition = null;
@@ -621,7 +622,18 @@ async function loadSeriesFilterOptions() {
 async function loadCardsFromSheet() {
     const csvText = await fetchTextWithProgress(SHEET_CSV_URL, 'sheet-csv');
     setLoadingText('卡片資料成功載入，正在解析...');
-    const rows = parseCSVObjects(csvText, ['分數', '分數差額', '系列ID', '顏色', '牌組ID', '牌組名稱', '初彈發售日', '最新彈發售日', '最新彈發售日(含點卡)', '超連結', '參賽次數', '冠軍次數', '上位次數', '出場率', '上位率', '相關影片']);
+    const rows = parseCSVObjects(csvText, ['分數', '分數差額', '系列ID', '顏色', '牌組ID', '牌組名稱', '初彈發售日', '最新彈發售日', '最新彈發售日(含點卡)', '生效日期', '超連結', '參賽次數', '冠軍次數', '上位次數', '出場率', '上位率', '相關影片']);
+    const effectiveDateKeys = rows
+        .map(function (row) { return row['生效日期']; })
+        .filter(Boolean)
+        .map(detailDateKey);
+    if (effectiveDateKeys.length) {
+        const latestDateKey = Math.max.apply(null, effectiveDateKeys);
+        const year = Math.floor(latestDateKey / 10000);
+        const month = Math.floor((latestDateKey % 10000) / 100);
+        const day = latestDateKey % 100;
+        latestScoreEffectiveDate = year + '/' + String(month).padStart(2, '0') + '/' + String(day).padStart(2, '0');
+    }
     const cards = [];
     const imgurl = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/DeckIcon/webp-150/';
 
@@ -2251,7 +2263,9 @@ async function exportTierListImage() {
 
         const qrText = window.location.href.split('?')[0];
         const header = window.TierListImageExport.buildExportHeader({
-            qrText: qrText
+            qrText: qrText,
+            dateLabel: '更新日期',
+            date: latestScoreEffectiveDate || '無'
         });
         
         const posterUrl = 'https://cdn.jsdelivr.net/gh/winson082282/ua-tierlist-assets@main/BrandImage/MIZUONI-Poster-1200x630.webp';
