@@ -1347,7 +1347,8 @@ function renderDetailStats(card) {
             const cellWidth = section.width / section.entries.length;
             coords.set(entry, {
                 x: section.x + (index + 0.5) * cellWidth,
-                y: yForScore(entry.score)
+                y: yForScore(entry.score),
+                sectionX: section.x
             });
         });
         sectionX += section.width;
@@ -1449,19 +1450,14 @@ function renderDetailStats(card) {
     let path = '';
     let previous = null;
     let inconsistent = 0;
-    const preSection = sections.find(function (section) { return section.kind === 'pre'; });
-    if (preSection && initialScoreEntry) {
-        const initialY = yForScore(initialScoreEntry.score);
-        path += ' M' + preSection.x + ',' + initialY +
-            ' H' + (preSection.x + preSection.width);
-    }
     mergedEntries.forEach(function (entry) {
-        if (entry.type === 'event') return;
         const coord = coords.get(entry);
-        if (!coord) return;
+        if (!coord || !Number.isFinite(entry.score)) return;
         const x = coord.x;
         const before = entry.type === 'change' ? entry.score - entry.delta : entry.score;
-        if (previous === null || Math.abs(previous - before) > 1e-9) {
+        if (previous === null) {
+            path += ' M' + coord.sectionX + ',' + yForScore(before) + ' H' + x;
+        } else if (Math.abs(previous - before) > 1e-9) {
             if (previous !== null) inconsistent++;
             path += ' M' + x + ',' + yForScore(before);
         } else {

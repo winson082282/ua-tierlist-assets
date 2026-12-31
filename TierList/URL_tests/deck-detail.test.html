@@ -762,6 +762,10 @@
             stepLine.getAttribute('stroke-width') === '2' && trendSvg.querySelector('circle').getAttribute('r') === '6' &&
             trendSvg.querySelector('text').getAttribute('font-size') === '10',
             'Trend uses steps while retaining existing line, point and font sizes');
+        const finalTrendEvent = trendSvg.querySelector('.deck-detail-trend-event-point');
+        const finalTrendEventX = finalTrendEvent.points.getItem(0).x;
+        assert(stepLine.getAttribute('d').endsWith('H' + finalTrendEventX),
+            'The final non-score event extends the continuous horizontal trend path');
         const box = trendSvg.getBBox();
         assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= trendSvg.viewBox.baseVal.width &&
             box.y + box.height <= trendSvg.viewBox.baseVal.height, 'Trend markers fit inside the SVG');
@@ -906,18 +910,19 @@
         const preEventPoints = Array.from(monthPlot.querySelectorAll('.deck-detail-trend-event-point')).slice(0, 3);
         const preInitialFlag = monthPlot.querySelector('.deck-detail-trend-flag');
         const initialY = Number(preInitialFlag.getAttribute('y')) + 18;
-        const preLine = 'M' + Number(preDivider.getAttribute('x1')) + ',' + initialY +
-            ' H' + (Number(preDivider.getAttribute('x1')) +
-                Number(preDivider.getAttribute('data-section-width')));
+        const preLine = 'M' + Number(preDivider.getAttribute('x1')) + ',' + initialY + ' H';
+        const trendLine = monthPlot.querySelector('.deck-detail-trend-line');
+        const preBackground = monthPlot.querySelector('.deck-detail-trend-pre-background');
         assert(monthPlot.querySelectorAll('.deck-detail-trend-event-point').length === 14 &&
             preEventPoints.length === 3 &&
             preEventPoints.every(function (point) {
                 return Number(point.points[1].y) === initialY;
             }) &&
-            monthPlot.querySelector('.deck-detail-trend-line').getAttribute('d').includes(preLine) &&
+            trendLine.getAttribute('d').startsWith(preLine) &&
+            Boolean(preBackground.compareDocumentPosition(trendLine) & w.Node.DOCUMENT_POSITION_FOLLOWING) &&
             !chartAxis.querySelector('.deck-detail-trend-grid-line') &&
             monthPlot.querySelectorAll('.deck-detail-trend-grid-line').length === 1,
-            '6/30 and earlier events stay on the initial-score line with a frozen axis');
+            'Pre-launch events use the continuous path from the section edge above the shaded background');
         await waitFor(function () {
             return chartScroller.scrollWidth > chartScroller.clientWidth &&
                 Math.abs(chartScroller.scrollLeft - (chartScroller.scrollWidth - chartScroller.clientWidth)) < 1;
@@ -997,6 +1002,7 @@
         const eventOnlyChart = d.querySelector('#deck-detail-chart svg');
         assert(eventOnlyChart && eventOnlyChart.querySelectorAll('.deck-detail-trend-event-point').length === 1 &&
             !eventOnlyChart.querySelector('.deck-detail-trend-grid-line') &&
+            eventOnlyChart.querySelector('.deck-detail-trend-line').getAttribute('d') === '' &&
             eventOnlyChart.getAttribute('aria-label').includes('沒有分數的事件'),
             'Non-score events remain visible when no score records exist');
         sources.details.rows = w.parseCSVObjects(trendDetails, sources.details.columns);
