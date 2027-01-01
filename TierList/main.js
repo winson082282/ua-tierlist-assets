@@ -1685,7 +1685,7 @@ function renderDetailHonors(card, entries, preserveScroll = false) {
     const list = document.getElementById('deck-detail-honors-list');
     const scroll = document.getElementById('deck-detail-honors-scroll');
     const now = new Date();
-    const ranks = new Set(['冠軍', '亞軍', '季軍', '殿軍', '四強']);
+    const ranks = new Set(['冠軍', '亞軍', '季軍', '殿軍', '四強'].map(decodeDisplayText));
     const honors = entries.filter(function (entry) {
         return entry.type === 'details' && ranks.has(decodeDisplayText(entry.row['名次']));
     }).reverse();
@@ -1714,19 +1714,19 @@ function renderDetailHonors(card, entries, preserveScroll = false) {
         const rank = decodeDisplayText(row['名次']);
         const person = decodeDisplayText(row['選手(隊伍)']).trim();
         const match = /^(.*?)\s*(?:\(([^()]*)\)|（([^（）]*)）)\s*$/.exec(person);
-        const player = (match ? match[1].trim() : person) || '—';
+        const player = (match ? match[1].trim() : person) || decodeDisplayText('—');
         const team = match ? (match[2] || match[3] || '').trim() : '';
         const kind = decodeDisplayText(row['賽事種類']);
-        const kindLabel = kind === '雙牌組盲抽賽' ? '雙牌組' :
-            (kind === '三對三團體賽' ? '三對三' : '店賽');
+        const kindLabel = kind === decodeDisplayText('雙牌組盲抽賽') ? '雙牌組' :
+            (kind === decodeDisplayText('三對三團體賽') ? '三對三' : '店賽');
         const item = document.createElement('li');
-        item.className = 'deck-detail-honor' + (rank === '冠軍' ? ' is-champion' : '');
+        item.className = 'deck-detail-honor' + (rank === decodeDisplayText('冠軍') ? ' is-champion' : '');
         if (isRecentHonor(row.dateKey, now)) {
             item.classList.add('has-new');
             const badge = document.createElement('span');
             badge.className = 'diff-badge diff-new';
-            badge.setAttribute('aria-label', '近期上位');
-            badge.textContent = 'NEW';
+            badge.setAttribute('aria-label', decodeDisplayText('近期上位'));
+            badge.textContent = decodeDisplayText('NEW');
             item.appendChild(badge);
         }
         const personGroup = document.createElement('div');
@@ -1734,7 +1734,7 @@ function renderDetailHonors(card, entries, preserveScroll = false) {
         const icon = document.createElement('span');
         icon.className = 'deck-detail-honor-icon';
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = rank === '冠軍' ? '🏆' : '✦';
+        icon.textContent = decodeDisplayText(rank === decodeDisplayText('冠軍') ? '🏆' : '✦');
         const names = document.createElement('div');
         names.className = 'deck-detail-honor-names';
         const name = document.createElement('strong');
@@ -1753,7 +1753,7 @@ function renderDetailHonors(card, entries, preserveScroll = false) {
         personGroup.append(icon, names);
         const result = document.createElement('span');
         result.className = 'deck-detail-honor-result';
-        result.textContent = rank + '・' + decodeDisplayText(row['日期']) + ' ' + kindLabel;
+        result.textContent = decodeDisplayText(rank + '・' + row['日期'] + ' ' + kindLabel);
         item.append(personGroup, result);
         list.appendChild(item);
     });

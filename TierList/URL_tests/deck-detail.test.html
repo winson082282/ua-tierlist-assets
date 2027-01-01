@@ -303,6 +303,31 @@
             'History filtering does not change the board or reset its scroll position');
         d.querySelector('[data-detail-filter="all"]').click();
         const honorRows = sources.details.rows;
+        const encodedLiterals = new Set([
+            '冠軍', '亞軍', '季軍', '殿軍', '四強', '雙牌組盲抽賽', '三對三團體賽',
+            '雙牌組', '三對三', '店賽', '🏆', '✦', '・', '—', '近期上位'
+        ]);
+        const encodedRenderer = w.renderDetailHonors.toString().replace(/'([^']*)'/g, function (literal, text) {
+            if (!encodedLiterals.has(text)) return literal;
+            return "'" + Array.from(text, function (character) {
+                return '&#' + character.codePointAt(0) + ';';
+            }).join('') + "'";
+        });
+        w.eval('detailHonorsSignature = null');
+        w.eval('(' + encodedRenderer + ')')(first, honorRows.filter(function (row) {
+            return row['牌組ID'] === first.id;
+        }).map(function (row) { return { type: 'details', row: row }; }));
+        const encodedHonors = Array.from(d.querySelectorAll('#deck-detail-honors-list > li'));
+        const encodedChampion = encodedHonors.find(function (item) { return item.textContent.includes('小明'); });
+        const encodedRunnerUp = encodedHonors.find(function (item) { return item.textContent.includes('阿華'); });
+        const encodedOther = encodedHonors.find(function (item) { return item.textContent.includes('沒有隊伍'); });
+        assert(encodedHonors.length === 6 && encodedChampion.classList.contains('is-champion') &&
+            encodedChampion.querySelector('.deck-detail-honor-icon').textContent === '🏆' &&
+            encodedRunnerUp.querySelector('.deck-detail-honor-icon').textContent === '✦' &&
+            encodedChampion.querySelector('.deck-detail-honor-result').textContent === '冠軍・2026/1/1 雙牌組' &&
+            encodedRunnerUp.querySelector('.deck-detail-honor-result').textContent === '亞軍・2026/2/1 三對三' &&
+            encodedOther.querySelector('.deck-detail-honor-result').textContent === '殿軍・2026/4/1 店賽',
+            'Honor cards decode Blogger-encoded literals, including icons and tournament labels');
         sources.details.rows = [
             Object.assign({}, honorRows[0], { '名次': '亞軍', '選手(隊伍)': '同日亞軍' }),
             Object.assign({}, honorRows[0], { '名次': '冠軍', '選手(隊伍)': '同日冠軍' })
