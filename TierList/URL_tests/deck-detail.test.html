@@ -41,11 +41,11 @@
         assert(first && second, 'Fixture decks exist');
         const nativeFetchTextWithProgress = w.fetchTextWithProgress;
         w.fetchTextWithProgress = async function () {
-            return '分數,分數差額,系列ID,顏色,牌組ID,初彈發售日,最新彈發售日,最新彈發售日(含點卡),超連結,參賽次數,冠軍次數,上位次數,出場率,上位率,相關影片,牌組名稱\n' +
-                '10,,AOT,黃,AOT-Y02,,,,,2,1,1,10%,50%,"[{""url_id"":""LYliO-WeHdo"",""title"":""標題,測試"",""date"":""2026-03-04""}]",測試牌組\n' +
-                '5,,AOT,綠,AOT-G02,,,,,2,0,1,10%,50%,[],  \n' +
-                ',,AOT,黃,INVALID,,,,,2,0,1,10%,50%,[],無效分數\n' +
-                '5,,AOT,黃,,,,,,2,0,1,10%,50%,[],無效ID\n';
+            return '分數,分數差額,系列ID,顏色,牌組ID,初彈發售日,最新彈發售日,最新彈發售日(含點卡),超連結,參賽次數,冠軍次數,上位次數,出場率,上位率,相關影片,牌組名稱,生效日期\n' +
+                '10,,AOT,黃,AOT-Y02,,,,,2,1,1,10%,50%,"[{""url_id"":""LYliO-WeHdo"",""title"":""標題,測試"",""date"":""2026-03-04""}]",測試牌組,\n' +
+                '5,,AOT,綠,AOT-G02,,,,,2,0,1,10%,50%,[],  ,\n' +
+                ',,AOT,黃,INVALID,,,,,2,0,1,10%,50%,[],無效分數,\n' +
+                '5,,AOT,黃,,,,,,2,0,1,10%,50%,[],無效ID,\n';
         };
         let fixtureCards;
         let fixtureSeriesColorStats;
@@ -486,8 +486,16 @@
             'Legend emoji use the same colors as the trend markers without old icon elements');
         const participatedLegend = d.querySelector('.deck-detail-legend i.is-participated');
         assert(w.getComputedStyle(participatedLegend).borderRadius === '50%' &&
+            participatedLegend.parentElement.textContent === '參賽' &&
             w.getComputedStyle(participatedLegend).backgroundColor === w.getComputedStyle(points[2]).fill,
             'Participation legend uses a circle matching the trend marker');
+        const mixedLegend = d.querySelector('.deck-detail-legend i.is-mixed-participated');
+        assert(mixedLegend && mixedLegend.parentElement.textContent === '參賽(混組)' &&
+            w.getComputedStyle(mixedLegend).borderRadius === '50%' &&
+            w.getComputedStyle(mixedLegend).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+            w.getComputedStyle(mixedLegend).borderColor === w.getComputedStyle(points[2]).fill &&
+            mixedLegend.getBoundingClientRect().width === participatedLegend.getBoundingClientRect().width,
+            'Mixed participation legend uses a matching hollow circle');
         const eventPoint = d.querySelector('#deck-detail-chart .deck-detail-trend-event-point');
         assert(eventPoint && w.getComputedStyle(eventPoint).stroke === 'rgb(13, 148, 136)' &&
             w.getComputedStyle(eventPoint).fill === 'none' &&
@@ -807,28 +815,27 @@
         const combinedPlot = d.querySelector('.deck-detail-chart-plot');
         const combinedMain = combinedPlot.querySelectorAll('.deck-detail-trend-trophy, .deck-detail-trend-star, circle:not(.deck-detail-trend-combined-dot)');
         const combinedDots = combinedPlot.querySelectorAll('.deck-detail-trend-combined-dot');
-        assert(combinedMain.length === 2 && combinedMain[0].classList.contains('deck-detail-trend-trophy') &&
-            combinedDots.length === 3 &&
+        assert(combinedMain.length === 1 && combinedMain[0].classList.contains('deck-detail-trend-trophy') &&
+            combinedMain[0].parentElement.querySelector('title').textContent.includes('4分') &&
+            combinedDots.length === 4 &&
             combinedDots[0].classList.contains('is-champion') &&
             combinedDots[1].classList.contains('is-placed') &&
-            combinedDots[2].classList.contains('is-participated'),
-            'Same-event decks use the highest result and one dot per member without merging different scores');
+            combinedDots[2].classList.contains('is-placed') &&
+            combinedDots[3].classList.contains('is-participated'),
+            'Same-event pure decks merge different scores using the highest score and result');
         const combinedTrophy = combinedMain[0].parentElement;
         d.querySelector('[data-detail-filter="placed"]').click();
         combinedTrophy.dispatchEvent(new w.Event('click', { bubbles: true }));
         const combinedHighlights = Array.from(d.querySelectorAll('#deck-detail-history .is-trend-highlight'));
         assert(d.querySelector('[data-detail-filter="all"]').getAttribute('aria-pressed') === 'true' &&
-            combinedHighlights.length === 3 &&
-            combinedHighlights[0].textContent.includes('冠軍者') &&
-            combinedHighlights[1].textContent.includes('上位者') &&
-            combinedHighlights[2].textContent.includes('參賽者') &&
-            !Array.from(d.querySelectorAll('#deck-detail-history li')).find(function (item) {
-                return item.textContent.includes('不同分數');
-            }).classList.contains('is-trend-highlight'),
-            'A combined marker reveals and highlights all matching cards but not another score');
+            combinedHighlights.length === 4 &&
+            ['冠軍者', '上位者', '參賽者', '不同分數'].every(function (name) {
+                return combinedHighlights.some(function (item) { return item.textContent.includes(name); });
+            }),
+            'A combined marker reveals and highlights all matching cards, including different scores');
         combinedHighlights[0].getAnimations()[0].currentTime = 1200;
         combinedTrophy.dispatchEvent(new w.Event('click', { bubbles: true }));
-        assert(d.querySelectorAll('#deck-detail-history .is-trend-highlight').length === 3 &&
+        assert(d.querySelectorAll('#deck-detail-history .is-trend-highlight').length === 4 &&
             combinedHighlights[0].getAnimations()[0].currentTime < 1200,
             'Repeated activation restarts the combined-card highlight');
 
@@ -1130,6 +1137,12 @@
                 assert(rect.width <= viewport && Math.abs(rect.left - (viewport - rect.width) / 2) < 2,
                     'Dialog fits and centers at ' + width + 'px, Blogger=' + blogger +
                     ': left=' + rect.left + ', width=' + rect.width + ', viewport=' + viewport);
+                const legend = d.querySelector('.deck-detail-legend');
+                const legendBounds = legend.getBoundingClientRect();
+                assert(Array.from(legend.children).every(function (item) {
+                    const bounds = item.getBoundingClientRect();
+                    return bounds.left >= legendBounds.left - 1 && bounds.right <= legendBounds.right + 1;
+                }), 'Trend legend fits at ' + width + 'px, Blogger=' + blogger);
                 [['1', '100%'], ['2', '50%'], ['2', '25%'], ['2', '0%']].forEach(function (values) {
                     const card = Object.assign({}, layoutCard, {
                         statistics: [values[0], '0', '0', '0%', values[1]]
@@ -1242,6 +1255,99 @@
             w.getComputedStyle(ordinaryDot).fill === 'rgb(146, 158, 175)' &&
             d.querySelectorAll('#deck-detail-chart .deck-detail-trend-star.is-placed').length === 1,
             'Only unplaced mixed decks use hollow gray markers, including merged event dots');
+
+        const markerEvents = sources.events.rows;
+        sources.events.rows = [];
+        function markerRow(score, rank, mixed, eventName) {
+            return Object.assign({}, zeroRow, {
+                '賽事': eventName === undefined ? '混合測試賽' : eventName,
+                '歷史分數': String(score),
+                '名次': rank,
+                '混合牌組': mixed ? second.id : ''
+            });
+        }
+        function scoreTickY(score) {
+            const label = Array.from(d.querySelectorAll('.deck-detail-chart-axis text')).find(function (text) {
+                return text.textContent === String(score);
+            });
+            return Number(label.getAttribute('y')) - 3;
+        }
+        sources.details.rows = [markerRow(9, '', true), markerRow(4, '', false)];
+        w.renderDetailHistory(first);
+        let mainMarker = d.querySelector('#deck-detail-chart circle.is-participated:not(.deck-detail-trend-combined-dot)');
+        assert(mainMarker && Number(mainMarker.getAttribute('cy')) === scoreTickY(4) &&
+            w.getComputedStyle(mainMarker).fill === 'rgb(146, 158, 175)' &&
+            mainMarker.parentElement.querySelectorAll('.deck-detail-trend-combined-dot').length === 2,
+            'Mixed and pure unplaced decks use the pure score and a solid main marker');
+
+        sources.details.rows = [markerRow(2, '', true), markerRow(7, '', true)];
+        w.renderDetailHistory(first);
+        mainMarker = d.querySelector('#deck-detail-chart circle.is-participated:not(.deck-detail-trend-combined-dot)');
+        assert(mainMarker && Number(mainMarker.getAttribute('cy')) === scoreTickY(7) &&
+            w.getComputedStyle(mainMarker).fill === 'none' &&
+            mainMarker.parentElement.querySelectorAll('.deck-detail-trend-combined-dot.is-mixed-result').length === 2,
+            'Mixed-only unplaced decks use their highest score and a hollow main marker');
+
+        sources.details.rows = [
+            markerRow(9, '', true),
+            markerRow(4, '四強', false),
+            markerRow(8, '冠軍', true),
+            markerRow(3, '', false),
+            markerRow(7, '四強', true),
+            markerRow(5, '冠軍', false)
+        ];
+        w.renderDetailHistory(first);
+        mainMarker = d.querySelector('#deck-detail-chart .deck-detail-trend-trophy');
+        const sortedDots = Array.from(mainMarker.parentElement.querySelectorAll('.deck-detail-trend-combined-dot'));
+        const expectedDots = [
+            ['is-champion', false, 'rgb(224, 138, 0)'],
+            ['is-champion', true, 'rgb(224, 138, 0)'],
+            ['is-placed', false, 'rgb(59, 130, 246)'],
+            ['is-placed', true, 'rgb(59, 130, 246)'],
+            ['is-participated', false, 'rgb(146, 158, 175)'],
+            ['is-participated', true, 'rgb(146, 158, 175)']
+        ];
+        assert(mainMarker.parentElement.querySelector('title').textContent.includes('5分') &&
+            sortedDots.length === expectedDots.length && sortedDots.every(function (dot, index) {
+                const expected = expectedDots[index];
+                const style = w.getComputedStyle(dot);
+                return dot.classList.contains(expected[0]) &&
+                    dot.classList.contains('is-mixed-result') === expected[1] &&
+                    style.fill === (expected[1] ? 'none' : expected[2]) &&
+                    (!expected[1] || style.stroke === expected[2]);
+            }), 'Merged dots sort by result and pure before mixed, with matching solid or hollow colors');
+        d.querySelector('[data-detail-filter="placed"]').click();
+        d.querySelector('#deck-detail-chart .deck-detail-trend-trophy').parentElement
+            .dispatchEvent(new w.Event('click', { bubbles: true }));
+        assert(d.querySelector('[data-detail-filter="all"]').getAttribute('aria-pressed') === 'true' &&
+            d.querySelectorAll('#deck-detail-history .is-trend-highlight').length === 6,
+            'A mixed and pure combined marker reveals and highlights every member');
+
+        sources.details.rows = [markerRow(4, '', false), markerRow(8, '冠軍', true)];
+        w.renderDetailHistory(first);
+        mainMarker = d.querySelector('#deck-detail-chart .deck-detail-trend-trophy');
+        assert(mainMarker && mainMarker.parentElement.querySelector('title').textContent.includes('4分') &&
+            Math.abs(mainMarker.getCTM().f + 12.5 * mainMarker.getCTM().d - scoreTickY(4)) < 0.01,
+            'A mixed champion determines the main symbol while the pure score determines its position');
+        sources.details.rows = [markerRow(4, '', true), markerRow(8, '四強', true)];
+        w.renderDetailHistory(first);
+        mainMarker = d.querySelector('#deck-detail-chart .deck-detail-trend-star');
+        assert(mainMarker && mainMarker.parentElement.querySelector('title').textContent.includes('8分') &&
+            Math.abs(mainMarker.getCTM().f + 10 * mainMarker.getCTM().d - scoreTickY(8)) < 0.01,
+            'A mixed-only placed event uses its best result and highest mixed score');
+
+        sources.details.rows = [
+            markerRow(4, '', false, '賽事一'),
+            markerRow(4, '', false, '賽事二'),
+            markerRow(4, '', false, ''),
+            markerRow(4, '', false, ''),
+            Object.assign(markerRow(4, '', false, '賽事一'), { '日期': '2026/11/8', dateKey: 20261108 })
+        ];
+        w.renderDetailHistory(first);
+        assert(d.querySelectorAll('#deck-detail-chart circle.is-participated:not(.deck-detail-trend-combined-dot)').length === 5 &&
+            !d.querySelector('#deck-detail-chart .deck-detail-trend-combined-dot'),
+            'Different dates or tournament names and empty tournament names remain separate');
+        sources.events.rows = markerEvents;
         sources.details.rows = [zeroRow, Object.assign({}, zeroRow)];
         first.statistics[4] = '120%';
         w.openDeckDetail(first);

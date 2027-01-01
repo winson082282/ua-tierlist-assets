@@ -1247,13 +1247,24 @@ function renderDetailStats(card) {
             }));
             return;
         }
-        const key = entry.row.dateKey + '\u001f' + (entry.row['賽事'] || '') + '\u001f' + entry.score;
+        const key = entry.row.dateKey + '\u001f' + entry.row['賽事'];
         const existing = mergedGames.get(key);
         if (!existing) {
-            const merged = Object.assign({}, entry, { members: [entry], resultLevel: resultLevel(entry.row) });
+            const merged = Object.assign({}, entry, {
+                members: [entry],
+                resultLevel: resultLevel(entry.row),
+                hasPure: !entry.row['混合牌組']
+            });
             mergedEntries.push(merged);
             mergedGames.set(key, merged);
             return;
+        }
+        const isPure = !entry.row['混合牌組'];
+        if (isPure && !existing.hasPure) {
+            existing.score = entry.score;
+            existing.hasPure = true;
+        } else if (isPure || !existing.hasPure) {
+            existing.score = Math.max(existing.score, entry.score);
         }
         existing.members.push(entry);
         if (resultLevel(entry.row) > existing.resultLevel) {
@@ -1531,13 +1542,16 @@ function renderDetailStats(card) {
             }
             if (members.length > 1) {
                 members.slice().sort(function (a, b) {
-                    return resultLevel(b.row) - resultLevel(a.row);
+                    return resultLevel(b.row) - resultLevel(a.row) ||
+                        Number(!!a.row['混合牌組']) - Number(!!b.row['混合牌組']);
                 }).forEach(function (member, index) {
                     const level = resultLevel(member.row);
+                    const mixed = !!member.row['混合牌組'];
                     const dot = createSvgElement('circle', {
                         class: 'deck-detail-trend-combined-dot ' +
                             (level === 2 ? 'is-champion' : (level === 1 ? 'is-placed' :
-                                'is-participated' + (member.row['混合牌組'] ? ' is-mixed-participated' : ''))),
+                                'is-participated' + (mixed ? ' is-mixed-participated' : ''))) +
+                            (mixed ? ' is-mixed-result' : ''),
                         cx: x + (index - (members.length - 1) / 2) * 8,
                         cy: y + 14,
                         r: '3'

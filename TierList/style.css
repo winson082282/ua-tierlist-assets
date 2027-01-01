@@ -1506,10 +1506,29 @@ html.deck-detail-open body {
     border-radius: 50%;
 }
 
+.deck-detail-legend .is-mixed-participated {
+    box-sizing: border-box;
+    background: transparent;
+    border: 2px solid #929eaf;
+}
+
 .deck-detail-chart .is-mixed-participated {
     fill: none;
     stroke: #929eaf;
     stroke-width: 2.5;
+}
+
+.deck-detail-chart .deck-detail-trend-combined-dot.is-mixed-result {
+    fill: none;
+    stroke-width: 2.5;
+}
+
+.deck-detail-chart .deck-detail-trend-combined-dot.is-mixed-result.is-champion {
+    stroke: var(--deck-detail-champion);
+}
+
+.deck-detail-chart .deck-detail-trend-combined-dot.is-mixed-result.is-placed {
+    stroke: var(--deck-detail-placed);
 }
 
 .deck-detail-legend .deck-detail-legend-champion-icon {
